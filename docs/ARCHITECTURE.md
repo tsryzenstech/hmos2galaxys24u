@@ -1,244 +1,243 @@
-# Come funziona il port
+# How the port works
 
-## Partenza
+## Starting point
 
-- **Donatore**: Huawei Pura 70 (Kirin 9010), HarmonyOS 5.1 = OpenHarmony 5.0/5.1 + servizi Huawei.
-- **Destinazione**: Samsung Galaxy S24 Ultra SM-S928B "e3q" con Snapdragon 8 Gen 3 (SM8650 "pineapple"):
-  - GPU Adreno 750;
-  - WiFi e Bluetooth WCN785x (FastConnect 7800);
-  - pannello Samsung S6E3HAF 1440x3120, LTPO 1-120 Hz;
-  - aptica Cirrus CS40L26;
-  - audio AudioReach (WCD939x, WSA884x).
+- **Donor**: Huawei Pura 70 (Kirin 9010), HarmonyOS 5.1 = OpenHarmony 5.0/5.1 + Huawei services.
+- **Target**: Samsung Galaxy S24 Ultra SM-S928B "e3q" with Snapdragon 8 Gen 3 (SM8650 "pineapple"):
+  - Adreno 750 GPU;
+  - WCN785x WiFi and Bluetooth (FastConnect 7800);
+  - Samsung S6E3HAF panel 1440x3120, LTPO 1-120 Hz;
+  - Cirrus CS40L26 haptics;
+  - AudioReach audio (WCD939x, WSA884x).
 
-  Kernel di One UI: android14-6.1 GKI. **Bootloader bloccato**, con root tramite KernelSU.
+  One UI's kernel: android14-6.1 GKI. **Locked bootloader**, with root via KernelSU.
 
-Come su sweet, lo userspace HarmonyOS (system, sys_prod, chip_prod, cust, patch) gira quasi intatto, mentre quello
-che parla con hardware Kirin vive in `/vendor` e viene sostituito o spento dalle patch. Cambia tutto quello che sta
-sotto: niente kernel proprio, niente partizioni, niente boot.
+As on sweet, the HarmonyOS userspace (system, sys_prod, chip_prod, cust, patch) runs almost untouched, while what
+talks to Kirin hardware lives in `/vendor` and is replaced or disabled by the patches. Everything below changes:
+no own kernel, no partitions, no boot.
 
-## Da hmos2sweet a hmos2galaxys24u
+## From hmos2sweet to hmos2galaxys24u
 
-| hmos2sweet | hmos2galaxys24u | Perché |
+| hmos2sweet | hmos2galaxys24u | Why |
 |---|---|---|
-| kernel LineageOS 4.14 + patch 0001-0013 | kernel di One UI + `hmos_compat.ko` (kprobe e tracepoint) | bootloader bloccato |
-| `boot.img` + `hmos-preinit` (mappa `super`, poi `init_early`) | `hmos-host` (immagini su loop, poi `init --second-stage` come PID 1 di un namespace) | niente boot, niente `super` |
-| `install_clean`/`update_keep_data` (fastboot) | image set + runtime per il fork di OneOS | niente flash |
-| `fstab.sweet` (userdata, cache, dsp) | `fstab.e3q` (`/data` è `data/userdata.img`, già montata) | le partizioni di One UI non si toccano |
-| composer DRM/KMS | composer "shm": memfd + `display.sock` + helper del fork | il pannello resta a surfaceflinger |
-| allocatore: dumb buffer DRM | allocatore: dma-buf heap; `/dev/dri` nascosto all'ospite | `/dev/dri/card0` è di One UI: una mappatura CPU di un suo dumb buffer dall'ospite manda il kernel in panic (`msm_gem_fault`) |
-| audio: tinyalsa + mixer path di sweet | audio: stesso VDI con il backend `pcm_bridge.h` verso `hmos-audio` (AAudio) | la scheda AudioReach è dell'HAL di One UI |
-| WiFi: BDF dal kernel (0010/0011), `sweet-rproc` | `wlan0` di One UI spostata nel network namespace di HarmonyOS | driver e firmware li gestisce One UI |
-| Bluetooth: WCN3990 `crbtfw/crnv` | WCN785x `hmtbtfw/hmtnv`, UART da `bt.conf` | chip diverso |
-| sensori: `hexagonrpcd` + VDI SSC | VDI SSC, socket QRTR dal broker di hmos-host | l'ADSP lo tiene acceso One UI; QRTR esiste solo nel primo network namespace |
-| vibrazione: aw8624 in `/sys/class/leds/vibrator` | la stessa interfaccia, emulata dal modulo sul CS40L26 | HAL HarmonyOS invariato |
-| USB: gadget configfs per hdc | hdc via TCP + relay di hmos-host + `adb forward` | la USB resta a One UI (adb) |
-| RIL e GNSS su QMI/QRTR (patch 42/44) | gli stessi, socket QRTR dal broker; RIL senza dati mobili | il modem e le rmnet restano a One UI |
-| PIN lock REE, stub chipset_vsync (patch 46/41) | invariati | indipendenti dal dispositivo |
-| IR (43), NFC (45), fotocamera CamX (47) | — | niente IR; NFC e fotocamera sono di One UI (fotocamera: bridge da fare) |
-| governor CPU/GPU (patch 14/16) | — | le frequenze le gestisce il fork |
-| rmtfs, qrtr-ns, tqftpserv, pd-mapper (patch 30/34) | — | li tiene One UI |
-| `hmos.noreboot`, `hmos.permissive` | ospite marcato dal modulo, selinuxfs dell'ospite, protezioni del modulo | vedi sotto |
+| LineageOS 4.14 kernel + patches 0001-0013 | One UI's kernel + `hmos_compat.ko` (kprobes and tracepoints) | locked bootloader |
+| `boot.img` + `hmos-preinit` (maps `super`, then `init_early`) | `hmos-host` (images on loops, then `init --second-stage` as PID 1 of a namespace) | no boot, no `super` |
+| `install_clean`/`update_keep_data` (fastboot) | image set + runtime for the OneOS fork | no flashing |
+| `fstab.sweet` (userdata, cache, dsp) | `fstab.e3q` (`/data` is `data/userdata.img`, already mounted) | One UI's partitions are not touched |
+| DRM/KMS composer | "shm" composer: memfd + `display.sock` + the fork's helper | the panel stays with surfaceflinger |
+| allocator: DRM dumb buffers | allocator: dma-buf heap; `/dev/dri` hidden from the guest | `/dev/dri/card0` is One UI's: a CPU mapping of one of its dumb buffers from the guest panics the kernel (`msm_gem_fault`) |
+| audio: tinyalsa + sweet's mixer paths | audio: same VDI with the `pcm_bridge.h` backend to `hmos-audio` (AAudio) | the AudioReach card belongs to One UI's HAL |
+| WiFi: BDF from the kernel (0010/0011), `sweet-rproc` | One UI's `wlan0` moved into HarmonyOS's network namespace | driver and firmware are One UI's |
+| Bluetooth: WCN3990 `crbtfw/crnv` | WCN785x `hmtbtfw/hmtnv`, UART from `bt.conf` | different chip |
+| sensors: `hexagonrpcd` + SSC VDI | SSC VDI, QRTR socket from hmos-host's broker | One UI keeps the ADSP up; QRTR exists only in the first network namespace |
+| vibration: aw8624 in `/sys/class/leds/vibrator` | the same interface, emulated by the module on the CS40L26 | HarmonyOS HAL unchanged |
+| USB: configfs gadget for hdc | hdc over TCP + hmos-host's relay + `adb forward` | USB stays with One UI (adb) |
+| RIL and GNSS over QMI/QRTR (patches 42/44) | the same, QRTR socket from the broker; RIL without mobile data | the modem and the rmnets stay with One UI |
+| PIN lock REE, chipset_vsync stub (patches 46/41) | unchanged | device-independent |
+| IR (43), NFC (45), CamX camera (47) | — | no IR; NFC and camera are One UI's (camera: bridge to do) |
+| CPU/GPU governor (patches 14/16) | — | the fork handles the frequencies |
+| rmtfs, qrtr-ns, tqftpserv, pd-mapper (patches 30/34) | — | One UI keeps them |
+| `hmos.noreboot`, `hmos.permissive` | guest marked by the module, the guest's selinuxfs, the module's protections | see below |
 
-## Avvio
+## Startup
 
 ```
-fork di OneOS (root, KernelSU)
-  ├─ ferma zygote e system_server di One UI (restano kernel, HAL, surfaceflinger, audioserver, netd, ...)
-  ├─ nuovo mount namespace, stage su /data
+OneOS fork (root, KernelSU)
+  ├─ stops One UI's zygote and system_server (kernel, HAL, surfaceflinger, audioserver, netd, ... stay up)
+  ├─ new mount namespace, stage on /data
   ├─ runtime/bin/hmos-host --session-abi 1 --mode takeover ...
-  └─ runtime/bin/oneios-display --session ... --takeover   (layer di surfaceflinger)
+  └─ runtime/bin/oneios-display --session ... --takeover   (surfaceflinger layer)
 hmos-host (src/host)
-  1. insmod hmos_compat.ko e scrive la /proc/cmdline dell'ospite (hardware=e3q ...)
-  2. display.sock: legge il pannello dall'helper (1440x3120 @120), crea il memfd del frame
-  3. avvia hmos-audio (bionic, AAudio), il broker QRTR e ferma il wpa_supplicant di One UI
+  1. insmod hmos_compat.ko and writes the guest's /proc/cmdline (hardware=e3q ...)
+  2. display.sock: reads the panel from the helper (1440x3120 @120), creates the frame memfd
+  3. starts hmos-audio (bionic, AAudio), the QRTR broker, and stops One UI's wpa_supplicant
   4. root in session/root:
        system.img → /, vendor.img → /vendor, sys_prod, chip_prod, cust, patch_hw, version, preload
-       (erofs su loop in sola lettura); data/userdata.img (ext4) → /data
-       /dev: tmpfs con una lista di nodi del telefono (mai i dispositivi a blocchi), permessi dagli
-             ueventd.config di HarmonyOS, binderfs nuovo, devpts, /dev/hmos (socket dei bridge)
-       /sys: sysfs in sola lettura, scrivibili solo backlight, touch (tsp enabled) e leds/vibrator
-       /mnt: tmpfs (su HarmonyOS lo monta la prima fase di init; serve ad appspawn per le sandbox),
-       /mnt/data tmpfs condiviso, /storage tmpfs (come MountBasicFs di init: storage_daemon li usa
-       per sbloccare l'utente con il PIN)
-       bind in sola lettura di /vendor/bt_firmware e /vendor/firmware del telefono, più gli
-       `host_binds` di data/hmos.conf (percorsi come li vede hmos-host: la cartella data è /data/data)
-  5. clone(UTS|IPC|NET) (il kernel di Samsung non ha CONFIG_PID_NS) e registra il figlio nel modulo
-     (ns_pid) prima che esegua qualcosa; il figlio: mount namespace suo, /sys, selinuxfs del guest,
-     pivot_root sulla root (non chroot: init fa setns nel proprio namespace e tornerebbe alla root di
-     One UI), /proc nuovo, /proc/sys in sola lettura (tranne /proc/sys/net, del namespace dell'ospite), /proc/sysrq-trigger → /dev/null,
-     exec /bin/init --second-stage con LD_PRELOAD=/dev/hmos/libhmos_pid1.so
-  6. sposta wlan0 (nl80211 SET_WIPHY_NETNS) nel network namespace
-init HarmonyOS (seconda fase)
-  ├─ /vendor/etc/fstab.e3q (niente da montare: hmos-host l'ha già fatto)
-  └─ /vendor/etc/init/hmos2galaxys24u.cfg: comandi e servizi delle patch scelte
+       (erofs on loops, read-only); data/userdata.img (ext4) → /data
+       /dev: tmpfs with a list of the phone's nodes (never the block devices), permissions from
+             HarmonyOS's ueventd.config, a new binderfs, devpts, /dev/hmos (the bridge sockets)
+       /sys: sysfs read-only, writable only backlight, touch (tsp enabled) and leds/vibrator
+       /mnt: tmpfs (on HarmonyOS the first init stage mounts it; appspawn needs it for the sandboxes),
+       /mnt/data shared tmpfs, /storage tmpfs (like init's MountBasicFs: storage_daemon uses them
+       to unlock the user with the PIN)
+       read-only binds of the phone's /vendor/bt_firmware and /vendor/firmware, plus the
+       `host_binds` from data/hmos.conf (paths as hmos-host sees them: the data folder is /data/data)
+  5. clone(UTS|IPC|NET) (Samsung's kernel has no CONFIG_PID_NS) and registers the child in the module
+     (ns_pid) before it runs anything; the child: its own mount namespace, /sys, the guest's selinuxfs,
+     pivot_root onto the root (not chroot: init does setns into its own namespace and would return to One
+     UI's root), a new /proc, /proc/sys read-only (except /proc/sys/net, the guest's namespace's), /proc/sysrq-trigger → /dev/null,
+     exec /bin/init --second-stage with LD_PRELOAD=/dev/hmos/libhmos_pid1.so
+  6. moves wlan0 (nl80211 SET_WIPHY_NETNS) into the network namespace
+HarmonyOS init (second stage)
+  ├─ /vendor/etc/fstab.e3q (nothing to mount: hmos-host already did it)
+  └─ /vendor/etc/init/hmos2galaxys24u.cfg: commands and services of the chosen patches
 ```
 
-La prima fase di HarmonyOS (`init_early` del ramdisk) non viene usata: carica SELinux e monta le partizioni,
-compiti che qui spettano a hmos-host.
+HarmonyOS's first stage (the ramdisk's `init_early`) is not used: it loads SELinux and mounts the partitions,
+tasks that here are hmos-host's.
 
-## Il modulo kernel (src/kmod/hmos_compat)
+## The kernel module (src/kmod/hmos_compat)
 
-Si aggancia al kernel di One UI con kprobe, kretprobe e tracepoint. Agisce **solo** sui task dell'ospite. Il
-kernel di Samsung non ha PID namespace, quindi l'ospite è una famiglia: `hmos-host` registra l'init di
-HarmonyOS in `ns_pid` prima che esegua qualcosa, e ogni task che init e i suoi discendenti creano è marcato
-alla fork (`wake_up_new_task`). Per il resto del telefono il kernel resta com'era. Le funzioni non esportate
-dal GKI le trova con kallsyms. Il modulo va compilato con la configurazione del telefono (`/proc/config.gz`,
-BTF e pahole compresi), altrimenti `struct module` non coincide e il kernel va in panic al caricamento
+It hooks into One UI's kernel with kprobes, kretprobes and tracepoints. It acts **only** on the guest's tasks. The
+Samsung kernel has no PID namespace, so the guest is a family: `hmos-host` registers HarmonyOS's init in
+`ns_pid` before it runs anything, and every task that init and its descendants create is marked at
+fork (`wake_up_new_task`). For the rest of the phone the kernel stays as it was. Functions not exported
+by the GKI it finds with kallsyms. The module must be built with the phone's config (`/proc/config.gz`,
+BTF and pahole included), otherwise `struct module` does not match and the kernel panics at load
 (docs/BUILDING.md).
 
-| Funzione | Come | Era su sweet |
+| Function | How | On sweet |
 |---|---|---|
-| `/dev/access_token_id` | driver di OpenHarmony; token per task in una hash, ereditati alla fork (`wake_up_new_task`), liberati con `__put_task_struct` | 0001 |
-| `BINDER_FEATURE_SET`, `BINDER_GET_ACCESS_TOKEN`, `BINDER_GET_SENDER_INFO` | tracepoint `binder_transaction` (lato mittente) e `binder_transaction_received` (lato ricevente); kprobe su `binder_ioctl` risponde ai tre ioctl nuovi | 0001 |
-| pid del mittente delle transazioni one-way | kretprobe su `binder_ioctl(BINDER_WRITE_READ)`: corregge `sender_pid` dell'ultima transazione nel buffer | 0009 |
-| hmdfs, sharefs | kprobe su `__arm64_sys_mount`: sharefs diventa un bind, hmdfs diventa tmpfs + tre bind (`path_mount`) | 0004/0005 |
-| fs-verity, code sign | `fsverity_ioctl_enable` e `FS_IOC_ENABLE_CODE_SIGN` accettati, `FS_VERITY_FL` riportato da `ext4_fileattr_get` (e `vfs_fileattr_get`, che l'LTO di Samsung mette inline in `ioctl_getflags`) | 0006/0007 |
-| `/proc/cmdline` | `cmdline_proc_show` risponde con la riga del parametro `cmdline` | parametri di boot |
-| vibrazione | `/sys/class/leds/vibrator` (`activate`, `duration`, `state`), riprodotto come `FF_PERIODIC`/`FF_SINE` su `sec_vibrator_inputff` | aw8624 di sweet |
-| protezioni | nega `sel_write_load`, finge `sel_write_enforce`, nega (init/finit/delete)_module, swapon, kexec, `BPF_PROG_ATTACH`/`LINK_CREATE`, apertura in scrittura di dispositivi a blocchi che non siano loop | (nuovo) |
-| identità di init | `getpid()` = 1 per l'init dell'ospite, `getppid()` = 1 per i suoi figli (kprobe sulle syscall) | PID namespace |
-| segnali | `kill(-1)` dall'ospite non esce dall'ospite; `kill`/`tkill`/`tgkill` verso processi di One UI danno ESRCH | PID namespace |
-| `reboot(2)` | uccide l'init dell'ospite e scrive in `guest_exit` cosa ha chiesto (1 riavvio, 2 spegnimento), che hmos-host legge | PID namespace |
-| fine della sessione | tracepoint `sched_process_exit`: se muore hmos-host (anche SIGKILL) muore tutto l'ospite | PID namespace |
-| SELinux dell'ospite | `security_setprocattr` (setcon, setexeccon, setfscreatecon) finge di riuscire; il mount di selinuxfs dà ENODEV; `statfs("/sys/fs/selinux")` riporta `SELINUX_MAGIC` (kretprobe sulla syscall); CAP_MAC_ADMIN (kprobe su `cap_capable`) perché il kernel registri le etichette dei file di HarmonyOS, che la policy di One UI non conosce | (nuovo) |
-| `uname()` | release `5.10.43` (parametro `uname_release`): con 6.1 libuv usa io_uring, che il seccomp dell'ospite vieta (SIGSYS in ogni app ArkTS) | kernel 4.14 |
+| `/dev/access_token_id` | OpenHarmony driver; per-task tokens in a hash, inherited at fork (`wake_up_new_task`), freed with `__put_task_struct` | 0001 |
+| `BINDER_FEATURE_SET`, `BINDER_GET_ACCESS_TOKEN`, `BINDER_GET_SENDER_INFO` | `binder_transaction` tracepoint (sender side) and `binder_transaction_received` (receiver side); kprobe on `binder_ioctl` answers the three new ioctls | 0001 |
+| pid of the sender of one-way transactions | kretprobe on `binder_ioctl(BINDER_WRITE_READ)`: fixes the last transaction's `sender_pid` in the buffer | 0009 |
+| hmdfs, sharefs | kprobe on `__arm64_sys_mount`: sharefs becomes a bind, hmdfs becomes tmpfs + three binds (`path_mount`) | 0004/0005 |
+| fs-verity, code sign | `fsverity_ioctl_enable` and `FS_IOC_ENABLE_CODE_SIGN` accepted, `FS_VERITY_FL` reported by `ext4_fileattr_get` (and `vfs_fileattr_get`, which Samsung's LTO inlines into `ioctl_getflags`) | 0006/0007 |
+| `/proc/cmdline` | `cmdline_proc_show` answers with the `cmdline` parameter's line | boot parameters |
+| vibration | `/sys/class/leds/vibrator` (`activate`, `duration`, `state`), replayed as `FF_PERIODIC`/`FF_SINE` on `sec_vibrator_inputff` | sweet's aw8624 |
+| protections | denies `sel_write_load`, fakes `sel_write_enforce`, denies (init/finit/delete)_module, swapon, kexec, `BPF_PROG_ATTACH`/`LINK_CREATE`, opening for write any block device other than a loop | (new) |
+| init's identity | `getpid()` = 1 for the guest's init, `getppid()` = 1 for its children (kprobes on the syscalls) | PID namespace |
+| signals | `kill(-1)` from the guest does not leave the guest; `kill`/`tkill`/`tgkill` to One UI processes give ESRCH | PID namespace |
+| `reboot(2)` | kills the guest's init and writes to `guest_exit` what it requested (1 reboot, 2 shutdown), which hmos-host reads | PID namespace |
+| end of the session | `sched_process_exit` tracepoint: if hmos-host dies (even SIGKILL) the whole guest dies | PID namespace |
+| the guest's SELinux | `security_setprocattr` (setcon, setexeccon, setfscreatecon) fakes success; mounting selinuxfs gives ENODEV; `statfs("/sys/fs/selinux")` reports `SELINUX_MAGIC` (kretprobe on the syscall); CAP_MAC_ADMIN (kprobe on `cap_capable`) so the kernel registers HarmonyOS's file labels, which One UI's policy does not know | (new) |
+| `uname()` | release `5.10.43` (parameter `uname_release`): with 6.1 libuv uses io_uring, which the guest's seccomp forbids (SIGSYS in every ArkTS app) | kernel 4.14 |
 
-Il binder di HarmonyOS è un'istanza binderfs separata: `samgr` ne è il context manager, senza toccare il
-`servicemanager` di One UI.
+HarmonyOS's binder is a separate binderfs instance: `samgr` is its context manager, without touching One UI's
+`servicemanager`.
 
-SELinux del kernel resta quello di One UI, di solito Enforcing. I processi di HarmonyOS girano nel dominio della
-sessione (KernelSU) e i loro cambi di dominio sono finti: la policy di One UI non conosce nessun tipo di
-HarmonyOS, e init chiude ogni servizio il cui `setexeccon()` fallisce. Le verifiche fatte in user space (samgr per
-ogni servizio, i parametri di init) usano un selinuxfs dell'ospite: un tmpfs in `/sys/fs/selinux` con
-`enforce` 0, `deny_unknown` 0 e nessuna classe, che il modulo fa passare per selinuxfs. libselinux risponde
-quindi "classe sconosciuta, consentito", come su un dispositivo senza policy caricata. Caricare una policy o
-cambiare la modalità del telefono resta negato dal modulo.
+The kernel's SELinux stays One UI's, usually Enforcing. HarmonyOS's processes run in the session's domain
+(KernelSU) and their domain transitions are faked: One UI's policy knows no HarmonyOS type, and init closes every
+service whose `setexeccon()` fails. The checks done in user space (samgr for each service, init's parameters)
+use a guest selinuxfs: a tmpfs in `/sys/fs/selinux` with `enforce` 0, `deny_unknown` 0 and no classes, which the
+module makes pass for selinuxfs. libselinux then answers "unknown class, allowed", as on a device with no policy
+loaded. Loading a policy or changing the phone's mode stays denied by the module.
 
-`getpid()` = 1 serve a init in due punti: rifiuta di partire se non è il PID 1, e tratta come sue solo le
-scritture di parametri con pid 1. Il kprobe copre le chiamate dirette alla syscall; `libhmos_pid1.so`
-(LD_PRELOAD, solo per init) resta per le versioni di musl che non passano dalla syscall.
+`getpid()` = 1 is needed by init in two places: it refuses to start if it is not PID 1, and it treats as its own
+only parameter writes with pid 1. The kprobe covers the direct syscall calls; `libhmos_pid1.so`
+(LD_PRELOAD, for init only) remains for the musl versions that do not go through the syscall.
 
-## Display e GPU
+## Display and GPU
 
-- **Composer** (`src/display/composer`, VDI OpenHarmony). Il backend `ShmDevice` si attiva se esiste
-  `/dev/hmos/display.sock`:
-  - riceve da hmos-host il memfd B,G,R,X alla risoluzione del pannello;
-  - fa comporre tutti i layer al client (render_service, GPU);
-  - a ogni commit copia il client target nel memfd, con sync dma-buf e scambio R/B se serve, e invia un `XHDF`;
-  - hmos-host lo inoltra all'helper display del fork, che lo copia nel suo layer di surfaceflinger.
+- **Composer** (`src/display/composer`, OpenHarmony VDI). The `ShmDevice` backend activates if
+  `/dev/hmos/display.sock` exists:
+  - receives the B,G,R,X memfd at the panel's resolution from hmos-host;
+  - makes the client (render_service, GPU) compose all the layers;
+  - at each commit copies the client target into the memfd, with dma-buf sync and an R/B swap if needed, and sends an `XHDF`;
+  - hmos-host forwards it to the fork's display helper, which copies it into its surfaceflinger layer.
 
-  Solo con `/data/hmos_display_direct` nell'ospite (sperimentale): quando il frame è il solo livello a schermo
-  intero di render_service (sotto possono esserci solo livelli di colore pieno), il composer lo accetta come
-  "device" e copia quello. Senza il file ogni frame passa dal client target, come prima di stage-v10: con il
-  percorso diretto attivo i frame tornati al client non ricevevano il framebuffer di render_service ("GetFramebuffer,
-  no availableBuffers"), niente bootanimation e interfaccia ferma. Con il percorso diretto render_service non lo ridisegna più in un
-  client target (un passaggio GPU a schermo intero e il lavoro del suo hardware thread a ogni frame). Copia e
-  `XHDF` riguardano solo i rettangoli cambiati (dirty region del livello o damage del client target, quando
-  render_service li manda; SetDisplayClientDamage, SetLayerColor, SetLayerVisibleRegion e SetLayerMaskInfo restano
-  "non supportati" verso render_service); un frame intero al primo frame, dopo un cambio di percorso o di
-  dimensione e una volta al secondo. L'helper unisce i rettangoli nel suo damage. Lo scambio R/B usa NEON.
-  `/data/hmos_display_full_copy` nell'ospite fa copiare ogni frame intero.
+  Only with `/data/hmos_display_direct` in the guest (experimental): when the frame is the only full-screen
+  layer of render_service (below it there can only be solid-color layers), the composer accepts it as the
+  "device" and copies that. Without the file every frame goes through the client target, as before stage-v10: with
+  the direct path on, the frames returned to the client did not receive render_service's framebuffer ("GetFramebuffer,
+  no availableBuffers"), no bootanimation and a frozen UI. With the direct path render_service no longer redraws it into a
+  client target (a full-screen GPU pass and its hardware thread's work every frame). Copy and
+  `XHDF` cover only the changed rectangles (the layer's dirty region or the client target's damage, when
+  render_service sends them; SetDisplayClientDamage, SetLayerColor, SetLayerVisibleRegion and SetLayerMaskInfo stay
+  "unsupported" to render_service); a whole frame at the first frame, after a path or size change, and once a
+  second. The helper merges the rectangles into its damage. The R/B swap uses NEON.
+  `/data/hmos_display_full_copy` in the guest makes it copy every whole frame.
 
-  Il vsync è software a 120 Hz, più il modo virtuale a 60 Hz di sweet per l'HGM. La luminosità va su
-  `/sys/class/backlight/panel` (o `panel0-backlight`). Lo spegnimento azzera la luminosità e mette a riposo il touch
-  IC di Samsung (`/sys/class/sec/tsp/enabled`), che va risvegliato a mano perché l'HAL input di One UI non c'è.
-  Il backend DRM di sweet resta come alternativa.
-- **Allocatore** (`src/display/buffer`): buffer da `/dev/dma_heap/qcom,system` (o `system`). Sono dma-buf che
-  Mesa importa in KGSL e che il composer mappa. `/dev/dri` non è nell'ospite (`dev_dri=1` in `data/hmos.conf`
-  lo rimette): niente ripiego sui dumb buffer di msm_drm.
-- **Mesa 26.1** (`src/mesa`): gallium freedreno su KGSL, dall'albero di mesa-for-android-container (l'unico con
-  il backend KGSL di gallium), senza la scrittura di `VPC_UNKNOWN_CNTL` che il KGSL degli A7xx protegge
-  (docs/BUILDING.md). Le sue tabelle includono FD750 (Adreno 750). Il firmware della GPU l'ha già caricato il
-  kernel di One UI.
-- Geometria (600 dpi, foro centrale stimato) e politica HGM (120 Hz fisso) sono generati dai file dell'OTA e
-  montati con bind sopra `/sys_prod`, come su sweet.
+  The vsync is software at 120 Hz, plus sweet's 60 Hz virtual mode for the HGM. Brightness goes to
+  `/sys/class/backlight/panel` (or `panel0-backlight`). Power-off zeroes the brightness and puts Samsung's touch
+  IC to sleep (`/sys/class/sec/tsp/enabled`), which must be woken by hand because One UI's input HAL is not there.
+  sweet's DRM backend remains as an alternative.
+- **Allocator** (`src/display/buffer`): buffers from `/dev/dma_heap/qcom,system` (or `system`). They are dma-bufs that
+  Mesa imports into KGSL and the composer maps. `/dev/dri` is not in the guest (`dev_dri=1` in `data/hmos.conf`
+  puts it back): no fallback to msm_drm's dumb buffers.
+- **Mesa 26.1** (`src/mesa`): gallium freedreno on KGSL, from the mesa-for-android-container tree (the only one with
+  gallium's KGSL backend), without the `VPC_UNKNOWN_CNTL` write that the A7xx KGSL protects
+  (docs/BUILDING.md). Its tables include FD750 (Adreno 750). The GPU firmware was already loaded by
+  One UI's kernel.
+- Geometry (600 dpi, estimated center hole) and HGM policy (fixed 120 Hz) are generated from the OTA's files and
+  bind-mounted over `/sys_prod`, as on sweet.
 
-## Boost al tocco
+## Touch boost
 
-Con il framework di One UI fermo nessuno chiede al governor un boost quando si tocca lo schermo, e i boost di
-HarmonyOS vanno a interfacce del kernel Kirin che qui non ci sono. hmos-host legge (senza grab) touchscreen e
-penna e per 300 ms dopo ogni evento dà un minimo di utilizzo (`sched_setattr`, `SCHED_FLAG_UTIL_CLAMP_MIN`,
-politica e priorità invariate) ai thread di render_service, composer_host, SceneBoard e dei processi nel gruppo
-`top-app` dell'ospite. `input_boost=` in `data/hmos.conf`: 0 lo spegne, 1-1024 è il minimo (512).
+With One UI's framework stopped, no one asks the governor for a boost when the screen is touched, and HarmonyOS's
+boosts go to Kirin kernel interfaces that are not here. hmos-host reads (without grabbing) touchscreen and
+pen, and for 300 ms after each event gives a minimum utilization (`sched_setattr`, `SCHED_FLAG_UTIL_CLAMP_MIN`,
+policy and priority unchanged) to the threads of render_service, composer_host, SceneBoard and the processes in the
+guest's `top-app` group. `input_boost=` in `data/hmos.conf`: 0 turns it off, 1-1024 is the minimum (512).
 
-## Bridge da fare
+## Bridges to do
 
-Gli HAL di One UI restano accesi in una sessione (si fermano solo zygote e system_server). Lo schema è quello
-dell'audio: un processo bionic lato One UI avviato da hmos-host (come `hmos-audio`) parla con l'HAL via
-`libbinder_ndk`, e un driver HDI dell'ospite gli parla su un socket in `/dev/hmos`.
+One UI's HALs stay up in a session (only zygote and system_server stop). The scheme is the audio one:
+a bionic process on the One UI side started by hmos-host (like `hmos-audio`) talks to the HAL via
+`libbinder_ndk`, and a guest HDI driver talks to it over a socket in `/dev/hmos`.
 
-| Bridge | Lato One UI | Lato HarmonyOS | Fattibilità |
+| Bridge | One UI side | HarmonyOS side | Feasibility |
 |---|---|---|---|
-| NFC | AIDL `android.hardware.nfc.INfc` (NCI) | HDI `ohos.hdi.nfc` `INfcInterface`, anch'esso NCI: quasi 1:1 | la più semplice: lettura tag e HCE; i pagamenti con SE dipendono dall'instradamento |
-| eSIM | nessun HAL: QMI UIM (canali logici, `SEND_APDU`) | il RIL (patch 42): `SimOpenLogicalChannel`/`SimTransmitApduLogicalChannel`, poi il servizio eSIM di HarmonyOS | lavoro nel RIL, da provare con un profilo |
-| Impronta | AIDL `IFingerprint` (sensore a ultrasuoni): `createSession`, `authenticate` | HDI `ohos.hdi.fingerprint_auth` (esecutore di useriam) al posto di quello Huawei | solo le impronte registrate in One UI (la registrazione chiede un token di Gatekeeper); il sensore potrebbe aspettare l'evento FOD del touch, che di solito passa dal framework |
-| Fotocamera | AIDL `ICameraProvider` direttamente (cameraserver chiede permessi a system_server) | HDI `ohos.hdi.camera` (host, device, stream operator) | settimane: stream, buffer copiati tra gralloc e allocatore dell'ospite, metadati, JPEG |
-| Volto | lo sblocco col volto di Samsung è nel framework (system_server), non in un HAL | face_auth di Huawei usa il suo TA e la fotocamera 3D | non fattibile |
+| NFC | AIDL `android.hardware.nfc.INfc` (NCI) | HDI `ohos.hdi.nfc` `INfcInterface`, also NCI: almost 1:1 | the easiest: tag reading and HCE; SE payments depend on the routing |
+| eSIM | no HAL: QMI UIM (logical channels, `SEND_APDU`) | the RIL (patch 42): `SimOpenLogicalChannel`/`SimTransmitApduLogicalChannel`, then HarmonyOS's eSIM service | work in the RIL, to be tried with a profile |
+| Fingerprint | AIDL `IFingerprint` (ultrasonic sensor): `createSession`, `authenticate` | HDI `ohos.hdi.fingerprint_auth` (useriam executor) in place of Huawei's | only the fingerprints enrolled in One UI (enrollment asks for a Gatekeeper token); the sensor may wait for the touch FOD event, which usually goes through the framework |
+| Camera | AIDL `ICameraProvider` directly (cameraserver asks system_server for permissions) | HDI `ohos.hdi.camera` (host, device, stream operator) | weeks: streams, buffers copied between gralloc and the guest's allocator, metadata, JPEG |
+| Face | Samsung's face unlock is in the framework (system_server), not in a HAL | Huawei's face_auth uses its own TA and the 3D camera | not feasible |
 
-## TEE assente
+## No TEE
 
-Il S24 Ultra ha il TEE di Qualcomm, non iTrustee. Valgono gli stessi stub di sweet:
+The S24 Ultra has Qualcomm's TEE, not iTrustee. The same stubs as sweet apply:
 
-- `libuserauth_daemon.z.so`: nessuna credenziale, lock screen senza PIN;
-- `libhuks_ca_hdi.z.so`: HUKS di OpenHarmony su OpenSSL, chiave radice software.
+- `libuserauth_daemon.z.so`: no credential, lock screen without PIN;
+- `libhuks_ca_hdi.z.so`: OpenHarmony HUKS on OpenSSL, software root key.
 
-Non è una protezione: i dati di HarmonyOS sono protetti quanto lo è il file `data/userdata.img` dentro One UI.
+It is not a protection: HarmonyOS's data is as protected as the `data/userdata.img` file is inside One UI.
 
 ## Audio
 
-`src/audio/hmos_audio_vdi.cpp` è il VDI di sweet compilato con `-DHMOS_AUDIO_BRIDGE`. Le chiamate tinyalsa sono
-servite da `pcm_bridge.h`:
+`src/audio/hmos_audio_vdi.cpp` is sweet's VDI compiled with `-DHMOS_AUDIO_BRIDGE`. The tinyalsa calls are
+served by `pcm_bridge.h`:
 
-- ogni stream di HarmonyOS è una connessione a `/dev/hmos/audio.sock` con PCM a 16 bit;
-- `hmos-audio`, lato One UI, lo suona o lo registra con AAudio attraverso l'audioserver di One UI (uso media,
-  low latency per periodi sotto i 10 ms);
-- instradamento, protezione degli altoparlanti e volumi restano di Samsung; i mixer path del VDI non trovano
-  controlli e non fanno nulla.
+- every HarmonyOS stream is a connection to `/dev/hmos/audio.sock` with 16-bit PCM;
+- `hmos-audio`, on the One UI side, plays or records it with AAudio through One UI's audioserver (media usage,
+  low latency for periods under 10 ms);
+- routing, speaker protection and volumes stay Samsung's; the VDI's mixer paths find no
+  controls and do nothing.
 
-## Rete
+## Network
 
-hmos-host crea un network namespace per HarmonyOS e ci sposta `phy0`/`wlan0` con nl80211. Così netsys di
-HarmonyOS può configurare indirizzi, route e iptables senza toccare la rete di One UI. Il `wpa_supplicant` di One
-UI viene fermato (`ctl.stop`): il framework lo riavvia su richiesta quando torna. Quando la sessione finisce il
-namespace muore e `wlan0` torna a One UI.
+hmos-host creates a network namespace for HarmonyOS and moves `phy0`/`wlan0` into it with nl80211. This way
+HarmonyOS's netsys can configure addresses, routes and iptables without touching One UI's network. One UI's
+`wpa_supplicant` is stopped (`ctl.stop`): the framework restarts it on request when it returns. When the session ends the
+namespace dies and `wlan0` goes back to One UI.
 
-Se il driver rifiuta lo spostamento (wiphy senza `NETNS_OK`), HarmonyOS resta senza WiFi. In quel caso
-`netns=host` in `data/hmos.conf` condivide la rete di One UI, con il rischio che le regole di netsys restino
-fino al riavvio.
+If the driver refuses the move (wiphy without `NETNS_OK`), HarmonyOS has no WiFi. In that case
+`netns=host` in `data/hmos.conf` shares One UI's network, with the risk that netsys's rules stay
+until the reboot.
 
-Dati mobili (con la patch 42): le interfacce rmnet dell'IPA restano nel namespace di One UI, e quando il fork
-ferma il framework di One UI anche le sue chiamate dati si chiudono. Il RIL dell'ospite apre quindi un PDN suo sul
-modem, come su sweet (QMI WDS: bind del mux, IPv4, start network), su un'interfaccia `rmnet_data` libera che
-hmos-host sceglie e pubblica in `/dev/hmos/cell_hw` con la coppia di endpoint dell'IPA (`RMNET_IOCTL_GET_EP_PAIR`
-su `rmnet_ipa0`, mux id via rtnetlink). Il formato dati dell'endpoint resta quello impostato da One UI. Poi il RIL
-chiede a hmos-host, su `/dev/hmos/cell.sock`, di mettere l'indirizzo del PDN su quell'interfaccia. hmos-host
-accetta solo quella. L'ospite la raggiunge con una coppia veth: `hmcell0` (10.199.0.1) dalla parte di One UI e
-`rmnet_data0` (10.199.0.2) nell'ospite. Il traffico esce con NAT (MASQUERADE), con una regola di policy routing
-verso la tabella 1999. Le regole sono inserite in testa alle catene di sistema, così quelle di netd restano come
-sono. A fine sessione il client QMI del RIL sparisce e il modem chiude il PDN; regole, `ip_forward`, `rp_filter`
-e veth tornano come prima. Se One UI ha ancora una sua interfaccia cellulare attiva e manca `cell_hw`, il veth
-passa da quella.
+Mobile data (with patch 42): the IPA's rmnet interfaces stay in One UI's namespace, and when the fork
+stops One UI's framework its data calls close too. The guest's RIL then opens a PDN of its own on the
+modem, as on sweet (QMI WDS: mux bind, IPv4, start network), on a free `rmnet_data` interface that
+hmos-host chooses and publishes in `/dev/hmos/cell_hw` with the IPA's endpoint pair (`RMNET_IOCTL_GET_EP_PAIR`
+on `rmnet_ipa0`, mux id via rtnetlink). The endpoint's data format stays the one set by One UI. Then the RIL
+asks hmos-host, over `/dev/hmos/cell.sock`, to put the PDN's address on that interface. hmos-host
+accepts only that one. The guest reaches it with a veth pair: `hmcell0` (10.199.0.1) on the One UI side and
+`rmnet_data0` (10.199.0.2) in the guest. Traffic exits with NAT (MASQUERADE), with a policy-routing rule
+to table 1999. The rules are inserted at the head of the system chains, so netd's stay as they
+are. At the end of the session the RIL's QMI client disappears and the modem closes the PDN; rules, `ip_forward`, `rp_filter`
+and veth go back as before. If One UI still has a cellular interface of its own active and `cell_hw` is missing, the veth
+goes through it.
 
-Il RIL non tocca le impostazioni del modem che sono di One UI: modalità operativa (aereo e spegnimento di
-HarmonyOS cambiano solo la sua vista), dominio voce, IMS, instradamento degli SMS, profili.
+The RIL does not touch the modem settings that are One UI's: operating mode (airplane and powering HarmonyOS off
+only change its own view), voice domain, IMS, SMS routing, profiles.
 
-Nel namespace dell'ospite non esistono:
+In the guest's namespace there are no:
 
-- i socket QRTR: il VDI sensori li chiede al broker di hmos-host (`/dev/hmos/qrtr.sock`, `SCM_RIGHTS`);
-- la porta hdc raggiungibile da adb: hmos-host fa da relay tra `127.0.0.1:8710` del telefono e quella dell'ospite.
+- QRTR sockets: the sensors VDI asks hmos-host's broker for them (`/dev/hmos/qrtr.sock`, `SCM_RIGHTS`);
+- hdc port reachable from adb: hmos-host relays between the phone's `127.0.0.1:8710` and the guest's.
 
-## Riavvii e crash
+## Reboots and crashes
 
-La patch 15 resta: SceneBoard e i servizi "critical" che crashano non riavviano il sistema. Su questo telefono un
-riavvio di HarmonyOS ricomincerebbe la sessione sul posto: hmos-host smonta e rimonta tutto e riparte, al massimo 8
-volte senza arrivare a `ready`, poi torna a One UI. Un crash dell'init di HarmonyOS chiude la sessione e il fork
-torna a One UI.
+Patch 15 stays: SceneBoard and the "critical" services that crash do not reboot the system. On this phone a
+HarmonyOS reboot would restart the session in place: hmos-host unmounts and remounts everything and restarts, up to 8
+times without reaching `ready`, then returns to One UI. A crash of HarmonyOS's init closes the session and the fork
+returns to One UI.
 
-## Sensori, termica, demoni Kirin
+## Sensors, thermal, Kirin daemons
 
-- **Sensori** (patch 39): il VDI di sweet parla con il servizio QMI "SNS client" (400) dello SSC: accel, gyro,
-  mag, ambient_light, gravity, rotv, game_rv. Sul S24 Ultra l'ADSP e il suo dominio sensori li tiene accesi One
-  UI, quindi `hexagonrpcd` non serve.
-- **Termica** (patch 36): zone SM8650 (`cpuss-*`, `gpuss-0`, `ddr`, `xo-therm`, `battery`) e la politica di
-  sweet. I trip del kernel (giunzioni CPU/GPU/DDR, BCL) restano attivi durante la sessione.
-- **Demoni Kirin** (patch 37): come su sweet, non vengono avviati.
+- **Sensors** (patch 39): sweet's VDI talks to the SSC's "SNS client" QMI service (400): accel, gyro,
+  mag, ambient_light, gravity, rotv, game_rv. On the S24 Ultra One UI keeps the ADSP and its sensors domain
+  up, so `hexagonrpcd` is not needed.
+- **Thermal** (patch 36): SM8650 zones (`cpuss-*`, `gpuss-0`, `ddr`, `xo-therm`, `battery`) and sweet's
+  policy. The kernel's trips (CPU/GPU/DDR junctions, BCL) stay active during the session.
+- **Kirin daemons** (patch 37): as on sweet, they are not started.

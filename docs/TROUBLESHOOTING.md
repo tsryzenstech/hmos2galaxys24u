@@ -1,93 +1,93 @@
-# Problemi noti e log
+# Known issues and logs
 
-## Leggere i log
+## Reading the logs
 
-Con One UI acceso (anche subito dopo il ritorno) e il debug USB attivo: `get_logs.sh` / `get_logs.bat`.
+With One UI on (even right after the return) and USB debugging enabled: `get_logs.sh` / `get_logs.bat`.
 
-| File | Contenuto |
+| File | Contents |
 |---|---|
-| `session_xnuhost.log` | il log di hmos-host della sessione corrente o dell'ultima (nome dato dall'ABI del fork) |
-| `logs_xnuhost-*.log` | le 5 sessioni precedenti |
-| `switch.log`, `return.log`, `return.outcome`, `control_display.log` | il fork: switch, ritorno, helper display |
-| `dmesg.txt` | kernel: righe `hmos_compat:`, `hmos-bt:`, `hmos-sensors:`, `hmos-oobedone:` |
-| `hilog.txt` | hilog di HarmonyOS, solo se la sessione è ancora attiva |
+| `session_xnuhost.log` | hmos-host's log for the current or last session (name given by the fork's ABI) |
+| `logs_xnuhost-*.log` | the 5 previous sessions |
+| `switch.log`, `return.log`, `return.outcome`, `control_display.log` | the fork: switch, return, display helper |
+| `dmesg.txt` | kernel: `hmos_compat:`, `hmos-bt:`, `hmos-sensors:`, `hmos-oobedone:` lines |
+| `hilog.txt` | HarmonyOS hilog, only if the session is still active |
 
-Durante una sessione:
+During a session:
 
 ```sh
 adb forward tcp:8710 tcp:8710 && hdc tconn 127.0.0.1:8710 && hdc shell
 ```
 
-`verbose=1` in `/data/local/tmp/oneios/data/hmos.conf` aggiunge al log di hmos-host i mount e i permessi.
+`verbose=1` in `/data/local/tmp/oneios/data/hmos.conf` adds mounts and permissions to hmos-host's log.
 
-## Righe utili
+## Useful lines
 
-- `kernel module hmos_compat loaded`, poi in dmesg `hmos_compat: loaded: N kprobes, ...`: una funzione con
-  `kprobe X: -2` è spenta perché il simbolo non c'è nel kernel.
-- `binder tracepoints not found`: niente access token nel binder, quindi molti servizi di HarmonyOS rifiutano le
-  chiamate. Serve un kernel con i tracepoint di binder.
-- `display: the display helper reports the panel at ...` / `no panel report`: l'helper è partito oppure no.
-- `display: the guest's composer connected`, poi `guest ready: first frame (composer)`.
-- `wifi: phy0 (wlan0) is the guest's` / `moving ... failed`: vedi sotto.
-- `refused writing block device` in dmesg: HarmonyOS ha provato a scrivere una partizione del telefono ed è stato
-  bloccato. Va bene così, ma dice quale servizio ci ha provato.
+- `kernel module hmos_compat loaded`, then in dmesg `hmos_compat: loaded: N kprobes, ...`: a function with
+  `kprobe X: -2` is off because the symbol is not in the kernel.
+- `binder tracepoints not found`: no access token in binder, so many HarmonyOS services refuse their
+  calls. A kernel with binder tracepoints is needed.
+- `display: the display helper reports the panel at ...` / `no panel report`: the helper started or not.
+- `display: the guest's composer connected`, then `guest ready: first frame (composer)`.
+- `wifi: phy0 (wlan0) is the guest's` / `moving ... failed`: see below.
+- `refused writing block device` in dmesg: HarmonyOS tried to write a phone partition and was
+  blocked. That is fine, but it tells which service tried.
 
-## Problemi noti
+## Known issues
 
-| Sintomo | Cosa guardare |
+| Symptom | What to look at |
 |---|---|
-| `loading .../hmos_compat.ko failed: Exec format error` / `Invalid argument` | modulo compilato per un altro kernel: rifallo con il sorgente del firmware installato (docs/BUILDING.md) |
-| Il telefono si riavvia appena caricato il modulo (panic in `mod_sysfs_setup`) | modulo compilato senza la configurazione del telefono (BTF, `struct module` diversa) o con CRC forzati: docs/BUILDING.md. Dopo il riavvio KernelSU va riattivato |
-| `attaching ... to a loop device` riesce ma poi `mount: I/O error` / EIO | immagini con etichetta `shell_data_file`: `tools/stage-label.sh` (docs/ONEOS.md) |
-| `kernel module hmos_compat of an earlier session still in use` | una sessione precedente non ha finito lo spegnimento: `rmmod hmos_compat` da One UI |
-| hilog: `GetSaWrap SA:N selinux denied`, `check context failed` | il selinuxfs dell'ospite non è attivo: nel log `selinuxfs: the guest's own` deve esserci, e il modulo deve essere quello dello stesso runtime |
-| init: `Forbid to set parameter startup.service.ctl.*` per ogni servizio | `getpid()` di init non dà 1: modulo vecchio (senza il kprobe su `__arm64_sys_getpid`) |
-| hilog: `random_device failed to open /dev/urandom: Permission denied`, servizi che escono con signal 6 | permessi di `/dev`: nel log devono esserci `/dev: permissions of N nodes from /system/etc/ueventd.config` |
-| `loading ... failed: Operation not permitted` | il kernel o il root rifiutano i moduli non firmati |
-| Schermo nero, `ready` arriva da `bootevent.boot.completed` | nessun helper display nel runtime (`--display-helper`), oppure il composer non ha trovato `/dev/hmos/display.sock` (hilog: `display back end`) |
-| Schermo nero, nessun `ready` entro 600 s | il fork torna da solo a One UI. Cerca l'ultimo `xnuhost E` nel log e `init` in hilog |
-| Il fork rifiuta il runtime o l'image set | vedi docs/ONEOS.md, "Cosa controlla il fork": il log `switch.log` dice quale controllo è fallito |
-| Panic con `pc : msm_gem_fault` da `RSUniRenderThre` (in `/proc/last_kmsg` dopo il riavvio) | l'ospite ha mappato con la CPU un buffer dumb di msm_drm, il display di One UI. Succede con Mesa ripiegato su `kms_swrast` o con l'allocatore ripiegato sui buffer dumb. Da questa versione `hmos-host` non dà `/dev/dri` all'ospite. Se serve davvero, c'è `dev_dri=1` in `data/hmos.conf` |
-| Primo frame, ma il boot non finisce: `bootevent.wms.ready = false`, hilog `FetchInnerBundleInfo not found com.ohos.sceneboard` | il primo avvio dell'ospite si è interrotto mentre BMS installava le app di sistema, e BMS non lo ripete. In `bmsdb.db` `installed_bundle` ha poche righe, e `PreInstallExceptionMgr` elenca le installazioni rimaste a metà. Rinomina `data/userdata.img` (la sessione successiva ne crea uno nuovo) e lascia finire il primo avvio |
-| hilog: `HapFileRestorecon fail for path: /data/app/el1/..., errorNo: -13` per ogni bundle, nessuna app di sistema installata | -13 è `SELINUX_RESTORECON_ERROR`: `lsetfilecon()` fallisce perché i tipi di HarmonyOS non esistono nella policy di One UI, e SELinux li accetta solo da un processo con CAP_MAC_ADMIN. Il modulo lo dà ai processi dell'ospite (kprobe su `cap_capable`): serve il modulo dello stesso runtime. Poi rinomina `data/userdata.img` e rifai il primo avvio |
-| hilog: `VerifyCode failed due to -770` (installd), poi `install module failed 8519738`: non si installano le app con librerie native, SceneBoard compresa | -770 è `CS_ERR_FSVERITY_NOT_ENABLED`: dopo l'abilitazione (finta) di fs-verity installd rilegge `FS_IOC_GETFLAGS` e non trova `FS_VERITY_FL`. Nel kernel LTO di Samsung `vfs_fileattr_get` è inline in `ioctl_getflags`, quindi il modulo aggiunge il flag in `ext4_fileattr_get`: serve il modulo dello stesso runtime, poi un primo avvio nuovo |
-| Primo avvio: `cppcrash-foundation` con `DelayNotify::ExecuteTask` (`mutex lock failed: State not recoverable` o `__ubsan_handle_load_invalid_value`), poi BMS disinstalla SceneBoard (`MarkPreInstallState ... isUninstalled: 1`) | use-after-free nell'RDB di OpenHarmony mentre BMS installa le app: serve la patch 16 (`libnative_rdb` con il task ritardato di DelayNotify spento). Poi rinomina `data/userdata.img` e rifai il primo avvio |
-| BMS finisce ma nessuna app parte: hilog `APPSPAWN ... mkdir /mnt/sandbox/ failed` con errno 30, nel log di init `Create directory '/mnt/sandbox' failed, err=30` | `/mnt` deve essere un tmpfs (su HarmonyOS lo monta il primo stadio di init, che la sessione non esegue): lo monta `hmos-host` da questa versione, serve il runtime aggiornato |
-| App ArkTS (SceneBoard, settingsdata, ...) e hianalytics muoiono subito: `cppcrash-*` con `Signal:SIGSYS` in `libuv.so(uv__iou_init)` | libuv usa io_uring dal 5.10.186 (lo decide da `uname`), e il seccomp dell'ospite lo vieta. Il modulo fa dire a `uname()` dell'ospite `5.10.43` (parametro `uname_release`): serve il modulo dello stesso runtime |
-| Con un PIN impostato la schermata di blocco dice "PIN errato" anche con quello giusto (hilog: `accountmgr ... UnlockAccount ... Failed to activate user key`, `storage_daemon ... PrepareDir ... failed to mkdir, errno 2`) | il PIN è giusto (contatore dei tentativi fermo a 5): fallisce `PrepareStartUser` di storage_daemon, che crea `/mnt/data/<utente>/...` e `/storage/media/<utente>`. Su HarmonyOS `/mnt/data` e `/storage` li monta il primo stadio di init (`MountBasicFs`), che la sessione non esegue: li monta `hmos-host` da questa versione, serve il runtime aggiornato |
-| `host_binds` di `data/hmos.conf` senza effetto (l'ospite vede ancora i file di vendor.img) | `hmos-host` vede lo stage montato su `/data`: la cartella `data` dello stage è `/data/data`, non `/data/local/tmp/oneios/data` |
-| dmesg: `CP \| Protected mode error \| WRITE \| addr=0x0930a`, poi `gpu fault threshold exceeded` per render_service | Mesa scrive `VPC_UNKNOWN_CNTL`, protetto dal KGSL degli A7xx: serve la build 26.1 di mesa-for-android-container con la patch attuale (docs/BUILDING.md) |
-| `wifi: moving phy0 ... failed: Operation not supported` | il driver non permette di cambiare namespace: `netns=host` in `data/hmos.conf`, oppure `wifi=0` |
-| Nessun suono | `audio: hmos-audio started` nel log, righe `hmos-audio` (stream aperti) in `session_xnuhost.log`, `HMOS_AUDIO` in hilog |
-| AppGallery, servizi Huawei, Petal Maps senza rete (hilog `getNetworkType netId: 0`, `Illegal answers`, `sendto failed, errno id: 1`) mentre ping e dati funzionano | il filtro eBPF di netd di One UI resta attivo nella sessione: con il bit 12 (`BACKGROUND_MATCH`, Android 15) di `map_netd_configuration_map` chiave 0 ogni uid di app non in allowlist è scartato, e senza system_server nessun uid di HarmonyOS ci finisce. Prova: `netprobe UID` (uid 0 e 1000 rispondono, 10500 e 20020019 `sendto: Operation not permitted`). Da rt-v11 hmos-host toglie il bit 12 all'avvio della sessione (log `app network: netd's background chain off for the session`); system_server lo rimette al ritorno a One UI. `netd_background=1` in `data/hmos.conf` lo lascia com'è |
-| Bluetooth che non si accende | `hmos-bt:` in dmesg: UART (`bt.conf`), versione del chip, file hmtbtfw/hmtnv |
-| Bluetooth che si spegne appena acceso: hilog `hmtnv20.bin not found`, poi `IHciInterface ... Init_ failed`, `startup_timer_expired`, `kill bt hidl abort` e `bluetooth_service` chiuso con il segnale 9 | il S24 Ultra ha solo NVM per scheda (`hmtnv20.b20`, `.b39`, `.b3c`), nessun `.bin`: il VDI legge l'id della scheda (`board id 0x...`) e prende `hmtnv20.b<id>`. Se l'id non arriva usa il primo file `hmtnv20.b*` (`no NVM for this board: using ...`) |
-| Bluetooth che si spegne dopo `controller ready at 3 Mbaud`: hilog `Waited 12001 ms for a response to opcode: 0xc03`, poi `blue_host` con SIGSEGV o fermo in `VendorInterface Initialize` | il chip tiene attivo l'in-band sleep di Qualcomm: dopo la prima risposta manda `0xFE` e dopo un secondo di silenzio ignora i comandi finché non riceve `0xFD`. Lo stack di HarmonyOS scrive H4 puro, quindi il VDI gli dà un socket e un thread fa da relay con la UART (sveglia il chip, risponde ai suoi `0xFD`, toglie i byte IBS) e scarta gli eventi rimasti del download (`N stale events dropped`). Il bit di deep sleep dell'NVM (tag 27) resta com'è: spento, il chip non risponde più dopo il download. Prova senza lo stack: `bttest 0 1 3` (con `RELAY=1` passa dal relay) |
-| Sensori assenti | `hmos-sensors:` in dmesg: se resta su "waiting for the SSC", il broker QRTR (`/dev/hmos/qrtr.sock`) non ha risposto |
-| Vibrazione assente | dmesg: `hmos_compat: vibrator: sec_vibrator_inputff` deve esserci. Se `/sys/class/leds/vibrator` esisteva già, il nodo è stato creato con un altro nome |
-| Touch morto dopo lo spegnimento dello schermo | il composer scrive `2,0`/`2,1` in `/sys/class/sec/tsp*/enabled` all'accensione: controlla che il nodo sia tra quelli scrivibili (`sys_rw`) |
-| Setup bloccato sulla schermata WiFi | attiva "Remove the setup wizard" (`--no-setup-wizard`) |
-| Telefonia, GPS | `hmos-ril`/`hmos-gnss` (QMI) in dmesg; telefonia spenta di default (patch 42) |
-| Dati mobili assenti in HarmonyOS | nel log di hmos-host le righe `cell:`: `may start a PDN on rmnet_dataN` all'avvio, poi `the guest's PDN is up`. Le righe `sweet-ril:` (copiate nel log di hmos-host da questa versione) dicono se `start network` è fallito (con la causa 3GPP) e quale APN è stato chiesto. Dati mobili attivi nelle impostazioni di HarmonyOS |
-| hilog: `matchedApns is empty`, `numeric is empty`, `SimFile ObtainSimOperator: mncLength invalid` | l'estensione di telefonia di Huawei legge EF_AD, EF_ICCID, GID e SPN dalla "cache" del RIL (`libhril_ext`, richiesta 10010), non con il SIM IO: senza risposta la lunghezza dell'MNC resta indefinita e l'operatore vuoto. Nel log devono esserci `sweet-ril: SIM: cached file 6FAD ...` |
-| hilog: `query apns rowCnt = 0`, `telephony.sim.opkey0 = -1` | la chiave dell'operatore (opkey) si cerca con DataShare un secondo dopo che la SIM è pronta, quando l'ability manager non c'è ancora, e la ricerca non si ripete. Il RIL dà la SIM pronta solo dopo `bootevent.boot.completed` (`sweet-ril: SIM: boot completed, the SIM is reported ready`) |
-| L'adb di One UI sparisce durante la sessione | i job USB di HarmonyOS scrivono nel configfs del telefono: da questa versione l'ospite ha un `/config` suo (`/config: the guest's own tmpfs` nel log) |
-| Luminosità che non cambia | il composer scrive `/sys/class/backlight/*/brightness` con il suo uid: nel log `/sys: N writable nodes opened`. In hilog `backlight .../panel: max_brightness N` per ogni nodo: il composer usa il primo con un valore maggiore di 0 (`panel` del S24 Ultra ha dato 0, e ogni livello diventava 0) e `shm display ..., backlight <nodo> (max N)` dice quale |
-| Schermo nero all'avvio (niente bootanimation), oppure luminosità sempre al massimo e telefono caldo | `panel0-backlight` (0..12750) è il nodo vero. Power manager passa la sua luminosità ad alta precisione (circa 217 per passo del livello 0-255), non 0-255: il composer la riporta a livello, poi a nit con la tabella di power manager (223 = 600 nit, il massimo manuale; 255 = 1600) e i nit sul nodo fino al picco del pannello (2600 nit; `/data/hmos_backlight_peak_nits` lo cambia). In hilog `backlight: level N -> M of 12750`. Se il nodo è a 0 all'avvio (sessione chiusa a schermo spento) il composer scrive subito il livello predefinito |
-| Widget invisibili, hilog `RSRenderServiceConnectionStub::COMMIT_TRANSACTION non-system callingPid 0 is denied` | le transazioni one-way del renderer dei widget (`com.ohos.formrenderservice`) arrivano a render_service con pid 0: il kretprobe del modulo che lo corregge aveva finito le istanze (ogni thread binder fermo ne tiene una). Serve il modulo di questa versione (8192 istanze). Allo scaricamento dmesg dice `kretprobe binder_ioctl missed N calls` se ne mancano ancora |
-| Pochi fps anche se HarmonyOS compone a 120 Hz (`shm: 10 s` con quasi tutti i gap nella colonna 120Hz) | SurfaceFlinger di One UI tiene il pannello LTPO al minimo (`dumpsys SurfaceFlinger`: `activeMode ... vsyncRate=24.00 Hz`): con system_server fermo nessuno imposta la sua politica e il livello dell'helper non chiede una frequenza. Da rt-v12 hmos-host forza il modo alla risoluzione dell'helper e a `panel_hz=` (120; 0 lascia stare) con la transazione 1035 di SurfaceFlinger (log `display: SurfaceFlinger set to ...`). A mano: `service call SurfaceFlinger 1035 i32 7` (1080x2340 a 120 Hz) |
-| Blocchi di pixel per un attimo sopra il pulsante toccato | render_service ridisegna solo la parte cambiata e si fida dell'età del buffer di Mesa (in hilog `eglSetDamageRegionKHR is failed`): il patch display spegne `rosen.uni.partialrender.enabled` e `rosen.partialrender.enabled` |
-| Scatti, render_service e composer_host alti in `top` | in hilog ogni 10 s `shm: 10 s: N frames (M from render_service's layer), P% of the pixels copied`: M uguale a N vuol dire che il composer copia il livello di render_service senza il secondo passaggio GPU, P basso che copia solo i rettangoli cambiati. Per escludere i rettangoli: `touch /data/hmos_display_full_copy` (dall'ospite, hdc) fa copiare ogni frame intero. M è 0 se `/data/hmos_display_direct` non c'è (predefinito) |
-| Niente bootanimation, sfondo sfocato fermo, il tocco sembra morto (getevent vede i tocchi), in hilog `GetFramebuffer, no availableBuffers` | il percorso diretto del composer: togliere `/data/hmos_display_direct` dall'ospite, o un composer di stage-v12 o successivo (lì è spento se il file non c'è) |
-| Lag al tocco | `input boost: watching /dev/input/eventN (...)` nel log di hmos-host: per 300 ms dopo ogni tocco render_service, composer_host, SceneBoard e l'app in primo piano hanno un minimo di utilizzo (uclamp). `input_boost=0` in `data/hmos.conf` lo spegne, un altro valore (1-1024) cambia il minimo |
-| `cell: rmnet_dataN: address failed (try N)` | l'interfaccia non era pronta subito dopo il bind del modem: hmos-host riprova fino a 6 volte in 1,5 s |
-| Fotocamera, impronta, volto, NFC, eSIM | non portati: servono bridge verso gli HAL di One UI (vedi il piano in docs/ARCHITECTURE.md, "Bridge da fare") |
+| `loading .../hmos_compat.ko failed: Exec format error` / `Invalid argument` | module built for another kernel: rebuild it with the installed firmware's source (docs/BUILDING.md) |
+| The phone reboots as soon as the module is loaded (panic in `mod_sysfs_setup`) | module built without the phone's config (BTF, a different `struct module`) or with forced CRCs: docs/BUILDING.md. After the reboot KernelSU must be re-activated |
+| `attaching ... to a loop device` succeeds but then `mount: I/O error` / EIO | images with the `shell_data_file` label: `tools/stage-label.sh` (docs/ONEOS.md) |
+| `kernel module hmos_compat of an earlier session still in use` | a previous session did not finish its shutdown: `rmmod hmos_compat` from One UI |
+| hilog: `GetSaWrap SA:N selinux denied`, `check context failed` | the guest's selinuxfs is not active: in the log `selinuxfs: the guest's own` must be present, and the module must be the one from the same runtime |
+| init: `Forbid to set parameter startup.service.ctl.*` for every service | init's `getpid()` does not return 1: old module (without the kprobe on `__arm64_sys_getpid`) |
+| hilog: `random_device failed to open /dev/urandom: Permission denied`, services exiting with signal 6 | `/dev` permissions: the log must contain `/dev: permissions of N nodes from /system/etc/ueventd.config` |
+| `loading ... failed: Operation not permitted` | the kernel or root refuses unsigned modules |
+| Black screen, `ready` comes from `bootevent.boot.completed` | no display helper in the runtime (`--display-helper`), or the composer did not find `/dev/hmos/display.sock` (hilog: `display back end`) |
+| Black screen, no `ready` within 600 s | the fork returns to One UI on its own. Look for the last `xnuhost E` in the log and `init` in hilog |
+| The fork refuses the runtime or the image set | see docs/ONEOS.md, "What the fork checks": the `switch.log` log tells which check failed |
+| Panic with `pc : msm_gem_fault` from `RSUniRenderThre` (in `/proc/last_kmsg` after the reboot) | the guest CPU-mapped a dumb buffer of msm_drm, One UI's display. Happens with Mesa falling back to `kms_swrast` or with the allocator falling back to dumb buffers. From this version `hmos-host` does not give `/dev/dri` to the guest. If it is really needed, there is `dev_dri=1` in `data/hmos.conf` |
+| First frame, but boot does not finish: `bootevent.wms.ready = false`, hilog `FetchInnerBundleInfo not found com.ohos.sceneboard` | the guest's first boot was interrupted while BMS was installing the system apps, and BMS does not repeat it. In `bmsdb.db`, `installed_bundle` has few rows, and `PreInstallExceptionMgr` lists the half-finished installs. Rename `data/userdata.img` (the next session creates a new one) and let the first boot finish |
+| hilog: `HapFileRestorecon fail for path: /data/app/el1/..., errorNo: -13` for every bundle, no system app installed | -13 is `SELINUX_RESTORECON_ERROR`: `lsetfilecon()` fails because the HarmonyOS types do not exist in One UI's policy, and SELinux accepts them only from a process with CAP_MAC_ADMIN. The module gives it to the guest's processes (kprobe on `cap_capable`): the module from the same runtime is needed. Then rename `data/userdata.img` and redo the first boot |
+| hilog: `VerifyCode failed due to -770` (installd), then `install module failed 8519738`: apps with native libraries, SceneBoard included, do not install | -770 is `CS_ERR_FSVERITY_NOT_ENABLED`: after the (fake) enablement of fs-verity, installd re-reads `FS_IOC_GETFLAGS` and does not find `FS_VERITY_FL`. In Samsung's LTO kernel `vfs_fileattr_get` is inlined into `ioctl_getflags`, so the module adds the flag in `ext4_fileattr_get`: the module from the same runtime is needed, then a fresh first boot |
+| First boot: `cppcrash-foundation` with `DelayNotify::ExecuteTask` (`mutex lock failed: State not recoverable` or `__ubsan_handle_load_invalid_value`), then BMS uninstalls SceneBoard (`MarkPreInstallState ... isUninstalled: 1`) | use-after-free in OpenHarmony's RDB while BMS installs the apps: patch 16 is needed (`libnative_rdb` with DelayNotify's delayed task off). Then rename `data/userdata.img` and redo the first boot |
+| First boot finishes but no app starts: hilog `APPSPAWN ... mkdir /mnt/sandbox/ failed` with errno 30, in init's log `Create directory '/mnt/sandbox' failed, err=30` | `/mnt` must be a tmpfs (on HarmonyOS the first init stage mounts it, which the session does not run): `hmos-host` mounts it from this version, the updated runtime is needed |
+| ArkTS apps (SceneBoard, settingsdata, ...) and hianalytics die immediately: `cppcrash-*` with `Signal:SIGSYS` in `libuv.so(uv__iou_init)` | libuv uses io_uring from 5.10.186 (it decides from `uname`), and the guest's seccomp forbids it. The module makes the guest's `uname()` say `5.10.43` (parameter `uname_release`): the module from the same runtime is needed |
+| With a PIN set the lock screen says "wrong PIN" even with the right one (hilog: `accountmgr ... UnlockAccount ... Failed to activate user key`, `storage_daemon ... PrepareDir ... failed to mkdir, errno 2`) | the PIN is right (the attempt counter stays at 5): storage_daemon's `PrepareStartUser` fails, which creates `/mnt/data/<user>/...` and `/storage/media/<user>`. On HarmonyOS `/mnt/data` and `/storage` are mounted by the first init stage (`MountBasicFs`), which the session does not run: `hmos-host` mounts them from this version, the updated runtime is needed |
+| `host_binds` in `data/hmos.conf` has no effect (the guest still sees vendor.img's files) | `hmos-host` sees the stage mounted on `/data`: the stage's `data` folder is `/data/data`, not `/data/local/tmp/oneios/data` |
+| dmesg: `CP \| Protected mode error \| WRITE \| addr=0x0930a`, then `gpu fault threshold exceeded` for render_service | Mesa writes `VPC_UNKNOWN_CNTL`, protected by the A7xx KGSL: the 26.1 build of mesa-for-android-container with the current patch is needed (docs/BUILDING.md) |
+| `wifi: moving phy0 ... failed: Operation not supported` | the driver does not allow changing namespace: `netns=host` in `data/hmos.conf`, or `wifi=0` |
+| No sound | `audio: hmos-audio started` in the log, `hmos-audio` lines (streams opened) in `session_xnuhost.log`, `HMOS_AUDIO` in hilog |
+| AppGallery, Huawei services, Petal Maps with no network (hilog `getNetworkType netId: 0`, `Illegal answers`, `sendto failed, errno id: 1`) while ping and data work | One UI's netd eBPF filter stays active in the session: with bit 12 (`BACKGROUND_MATCH`, Android 15) of `map_netd_configuration_map` key 0, every app uid not in the allowlist is dropped, and without system_server no HarmonyOS uid gets in. Test: `netprobe UID` (uid 0 and 1000 answer, 10500 and 20020019 give `sendto: Operation not permitted`). From rt-v11, hmos-host clears bit 12 at the start of the session (log `app network: netd's background chain off for the session`); system_server puts it back on the return to One UI. `netd_background=1` in `data/hmos.conf` leaves it as is |
+| Bluetooth that will not turn on | `hmos-bt:` in dmesg: UART (`bt.conf`), chip version, hmtbtfw/hmtnv files |
+| Bluetooth that turns off right after turning on: hilog `hmtnv20.bin not found`, then `IHciInterface ... Init_ failed`, `startup_timer_expired`, `kill bt hidl abort` and `bluetooth_service` closed with signal 9 | the S24 Ultra has only per-board NVM (`hmtnv20.b20`, `.b39`, `.b3c`), no `.bin`: the VDI reads the board id (`board id 0x...`) and takes `hmtnv20.b<id>`. If the id does not arrive it uses the first `hmtnv20.b*` file (`no NVM for this board: using ...`) |
+| Bluetooth that turns off after `controller ready at 3 Mbaud`: hilog `Waited 12001 ms for a response to opcode: 0xc03`, then `blue_host` with SIGSEGV or stuck in `VendorInterface Initialize` | the chip keeps Qualcomm's in-band sleep active: after the first response it sends `0xFE` and after a second of silence ignores commands until it receives `0xFD`. HarmonyOS's stack writes pure H4, so the VDI gives it a socket and a thread acts as a relay with the UART (wakes the chip, answers its `0xFD`, strips the IBS bytes) and discards the download's leftover events (`N stale events dropped`). The NVM deep-sleep bit (tag 27) stays as is: off, the chip stops responding after the download. Test without the stack: `bttest 0 1 3` (with `RELAY=1` it goes through the relay) |
+| No sensors | `hmos-sensors:` in dmesg: if it stays on "waiting for the SSC", the QRTR broker (`/dev/hmos/qrtr.sock`) did not answer |
+| No vibration | dmesg: `hmos_compat: vibrator: sec_vibrator_inputff` must be present. If `/sys/class/leds/vibrator` already existed, the node was created under another name |
+| Touch dead after the screen turns off | the composer writes `2,0`/`2,1` to `/sys/class/sec/tsp*/enabled` on power-on: check the node is among the writable ones (`sys_rw`) |
+| Setup stuck on the WiFi screen | enable "Remove the setup wizard" (`--no-setup-wizard`) |
+| Telephony, GPS | `hmos-ril`/`hmos-gnss` (QMI) in dmesg; telephony off by default (patch 42) |
+| No mobile data in HarmonyOS | in hmos-host's log the `cell:` lines: `may start a PDN on rmnet_dataN` at startup, then `the guest's PDN is up`. The `sweet-ril:` lines (copied into hmos-host's log from this version) say whether `start network` failed (with the 3GPP cause) and which APN was requested. Mobile data on in HarmonyOS's settings |
+| hilog: `matchedApns is empty`, `numeric is empty`, `SimFile ObtainSimOperator: mncLength invalid` | Huawei's telephony extension reads EF_AD, EF_ICCID, GID and SPN from the RIL's "cache" (`libhril_ext`, request 10010), not with SIM IO: without an answer the MNC length stays undefined and the operator empty. The log must contain `sweet-ril: SIM: cached file 6FAD ...` |
+| hilog: `query apns rowCnt = 0`, `telephony.sim.opkey0 = -1` | the operator key (opkey) is looked up with DataShare one second after the SIM is ready, when the ability manager is not there yet, and the lookup is not repeated. The RIL reports the SIM ready only after `bootevent.boot.completed` (`sweet-ril: SIM: boot completed, the SIM is reported ready`) |
+| One UI's adb disappears during the session | HarmonyOS's USB jobs write to the phone's configfs: from this version the guest has its own `/config` (`/config: the guest's own tmpfs` in the log) |
+| Brightness that does not change | the composer writes `/sys/class/backlight/*/brightness` with its uid: in the log `/sys: N writable nodes opened`. In hilog `backlight .../panel: max_brightness N` for each node: the composer uses the first with a value greater than 0 (the S24 Ultra's `panel` gave 0, and every level became 0) and `shm display ..., backlight <node> (max N)` tells which |
+| Black screen at startup (no bootanimation), or brightness always at max and a hot phone | `panel0-backlight` (0..12750) is the real node. Power manager passes its brightness at high precision (about 217 per step of level 0-255), not 0-255: the composer maps it back to a level, then to nits with power manager's table (223 = 600 nit, the manual max; 255 = 1600) and the nits onto the node up to the panel's peak (2600 nit; `/data/hmos_backlight_peak_nits` changes it). In hilog `backlight: level N -> M of 12750`. If the node is at 0 at startup (session closed with the screen off) the composer writes the default level immediately |
+| Invisible widgets, hilog `RSRenderServiceConnectionStub::COMMIT_TRANSACTION non-system callingPid 0 is denied` | the one-way transactions of the widget renderer (`com.ohos.formrenderservice`) reach render_service with pid 0: the module's kretprobe that fixes it ran out of instances (every stopped binder thread holds one). The module from this version is needed (8192 instances). On unload, dmesg says `kretprobe binder_ioctl missed N calls` if any are still missing |
+| Few fps even though HarmonyOS composes at 120 Hz (`shm: 10 s` with almost all the gaps in the 120Hz column) | One UI's SurfaceFlinger keeps the LTPO panel at the minimum (`dumpsys SurfaceFlinger`: `activeMode ... vsyncRate=24.00 Hz`): with system_server stopped no one sets its policy and the helper's layer does not request a rate. From rt-v12 hmos-host forces the mode to the helper's resolution and to `panel_hz=` (120; 0 leaves it alone) with SurfaceFlinger's transaction 1035 (log `display: SurfaceFlinger set to ...`). By hand: `service call SurfaceFlinger 1035 i32 7` (1080x2340 at 120 Hz) |
+| Blocks of pixels for a moment above the touched button | render_service redraws only the changed part and trusts Mesa's buffer age (in hilog `eglSetDamageRegionKHR is failed`): the display patch turns off `rosen.uni.partialrender.enabled` and `rosen.partialrender.enabled` |
+| Stutter, render_service and composer_host high in `top` | in hilog every 10 s `shm: 10 s: N frames (M from render_service's layer), P% of the pixels copied`: M equal to N means the composer copies render_service's layer without the second GPU pass, P low that it copies only the changed rectangles. To exclude the rectangles: `touch /data/hmos_display_full_copy` (from the guest, hdc) makes it copy every whole frame. M is 0 if `/data/hmos_display_direct` is absent (default) |
+| No bootanimation, a frozen blurred wallpaper, touch seems dead (getevent sees the touches), in hilog `GetFramebuffer, no availableBuffers` | the composer's direct path: remove `/data/hmos_display_direct` from the guest, or a composer from stage-v12 or later (there it is off if the file is absent) |
+| Touch lag | `input boost: watching /dev/input/eventN (...)` in hmos-host's log: for 300 ms after each touch, render_service, composer_host, SceneBoard and the foreground app have a minimum utilization (uclamp). `input_boost=0` in `data/hmos.conf` turns it off, another value (1-1024) changes the minimum |
+| `cell: rmnet_dataN: address failed (try N)` | the interface was not ready right after the modem bind: hmos-host retries up to 6 times in 1.5 s |
+| Camera, fingerprint, face, NFC, eSIM | not ported: bridges to One UI's HALs are needed (see the plan in docs/ARCHITECTURE.md, "Bridges to do") |
 
-## Tornare a One UI
+## Back to One UI
 
-- **Volume su + Volume giù per 3 s**: ritorno del fork, in place oppure con riavvio.
-- **Spegnere HarmonyOS** dal suo menu: hmos-host esce con 0 e il fork torna a One UI.
-- Se il telefono non risponde: Power + Volume giù (riavvio forzato di Samsung), poi si riparte da One UI.
+- **Volume Up + Volume Down for 3 s**: the fork's return, in place or with a reboot.
+- **Power HarmonyOS off** from its own menu: hmos-host exits with 0 and the fork returns to One UI.
+- If the phone does not respond: Power + Volume Down (Samsung's forced reboot), then it starts again from One UI.
 
-I dati di HarmonyOS restano in `/data/local/tmp/oneios/data/userdata.img`. Per ricominciare da zero cancella quel
+HarmonyOS's data stays in `/data/local/tmp/oneios/data/userdata.img`. To start from scratch, delete that
 file.
