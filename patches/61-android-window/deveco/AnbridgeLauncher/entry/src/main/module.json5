@@ -1,0 +1,39 @@
+{
+  "module": {
+    "name": "entry",
+    "type": "entry",
+    "description": "Grid of One UI's Android apps (Play Store + user-installed, filtered by the One UI agent); a tap opens the app in AnbridgeHost's window.",
+    "mainElement": "com.zhuoyi.appstore.lite.main.MainActivity",
+    "deviceTypes": [
+      "phone",
+      "tablet"
+    ],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "pages": "$profile:main_pages",
+    "abilities": [
+      {
+        // The exact ability name DroiTong starts (MARKET_ABILITYNAME). Its Want is
+        // explicit (bundle + ability, action "action.system.home", entity
+        // "entity.system.home", no moduleName), so no skill has to match it. No home
+        // skill here on purpose: DroiTong's icon is the way in, not a second icon.
+        "name": "com.zhuoyi.appstore.lite.main.MainActivity",
+        "srcEntry": "./ets/marketability/MarketAbility.ets",
+        "description": "Android apps launcher started by DroiTong.",
+        "icon": "$media:app_icon",
+        "label": "$string:launcher_label",
+        "launchType": "singleton",
+        "startWindowIcon": "$media:app_icon",
+        "startWindowBackground": "$color:start_bg",
+        "exported": true,
+        "skills": [
+          {
+            "actions": [
+              "com.hmos.anbridge.action.LAUNCHER"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Device name: Galaxy S24 Ultra",
+  "default": true,
+  "description": "Settings shows the device as 'Galaxy S24 Ultra' (const.product.name) and the model as SM-S928B (const.product.model, otherwise \"ohos\" on HarmonyOS 7). Brand and manufacturer stay Huawei's, which Huawei's services check. The default parameters are read by init before its own binds, so hmos-host binds the patched copy over /sys_prod before init starts. A name already stored by an earlier first boot is kept: rename the device in Settings or start from a new data image.",
+  "hook": "hook.py",
+  "host_conf": {
+    "host_binds": "@/vendor/etc/hmos/hw_defaults.para:/sys_prod/etc/param/hw_defaults.para"
+  },
+  "requires": []
+}

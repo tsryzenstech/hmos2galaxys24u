@@ -1,0 +1,12 @@
+/node_modules
+/oh_modules
+/.hvigor
+/.cxx
+/build
+/entry/build
+/entry/.cxx
+/.idea
+*.p7b
+*.cer
+*.csr
+/local.properties

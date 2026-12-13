@@ -1,0 +1,9 @@
+{
+  "name": "WiFi (FastConnect 7800 through One UI's driver) - EXPERIMENTAL",
+  "default": true,
+  "description": "hmos-host stops One UI's wpa_supplicant and moves the phone's wlan0 (qca_cld3 'kiwi', already up under One UI) into the guest's own network namespace, where HarmonyOS' WiFi HDI and wpa_supplicant drive it over nl80211. One UI gets it back when the session ends. Turn WiFi on in One UI before switching. EXPERIMENTAL: keep 'Remove setup wizard' on until WiFi is confirmed working.",
+  "host_conf": {
+    "wifi": "1"
+  },
+  "requires": []
+}

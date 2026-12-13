@@ -1,0 +1,45 @@
+--- a/switcher/assets/oneios_switch.sh
++++ b/switcher/assets/oneios_switch.sh
+@@ -1271,11 +1271,33 @@
+         for s in $(cat "$CTL/base/stopped" 2>/dev/null); do
+             case " $TAKEOVER_STOPPABLE " in *" $s "*) names="$names $s" ;; esac
+         done
++        # control/stop-loop.allow: names this loop leaves running, read at every look.
++        # hmos2sweet's anbridge (One UI apps in HarmonyOS windows) writes
++        # "zygote zygote_secondary" there while it runs One UI's framework headless next
++        # to the guest, and removes it when it stops it; the switch clears it.
++        allowed=""
++        read_allowed() {
++            # no file and nothing allowed: no process spawned (the common case)
++            [ -e "$CTL/stop-loop.allow" ] || [ -n "$allowed" ] || return 0
++            a=$(cat "$CTL/stop-loop.allow" 2>/dev/null | tr '\n' ' ')
++            [ "$a" = "$allowed" ] && return 0
++            allowed=$a
++            if [ -n "$allowed" ]; then lsay "leaves running (stop-loop.allow): $allowed"
++            else lsay "stop-loop.allow gone: keeps all of $names stopped again"; fi
++        }
++        is_allowed() { case " $allowed " in *" $1 "*) return 0 ;; esac; return 1; }
+         wants=""
+-        for s in $names; do wants="$wants init.svc.$s=running"; done
++        set_wants() {
++            wants=""
++            for s in $names; do is_allowed "$s" || wants="$wants init.svc.$s=running"; done
++        }
++        set_wants
+         stops=0
+         stop_running() {
++            read_allowed
++            set_wants
+             for s in $names; do
++                is_allowed "$s" && continue
+                 [ "$(getprop "init.svc.$s")" = running ] || continue
+                 setprop ctl.stop "$s"
+                 stops=$((stops + 1))
+@@ -1958,6 +1980,7 @@
+     # Its memory steps (takeover_memory): the caches dropped, zram compacted, vm.swappiness if the image asks for it.
+     takeover_memory
+ fi
++rm -f "$CTL/stop-loop.allow"   # a new session: nothing of a previous one's anbridge runs
+ "$BB" setsid /system/bin/sh "$SELF" --stop-loop "$X" </dev/null >/dev/null 2>&1 &
+ echo $! > "$CTL/stop-loop.pid"
+ # UsbDeviceManager went with system_server: from here the USB watcher keeps

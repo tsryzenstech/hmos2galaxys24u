@@ -1,0 +1,18 @@
+{
+  "name": "Default theme and wallpaper boot fix",
+  "default": true,
+  "requires": [
+    "53-region-bypass-cn"
+  ],
+  "description": "Pre-creates ThemeManagerService font slots (/data/service/el1/public/themes/{0,100}/{a,b}/app/fonts) and wallpaper directories with wallpaper:wallpaper ownership, and seeds default home/lock wallpapers if missing so first boot does not fall back to a black background.",
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs-data",
+        "cmds": [
+          "syncexec /vendor/bin/hmos-user-tweaks --theme-dirs"
+        ]
+      }
+    ]
+  }
+}

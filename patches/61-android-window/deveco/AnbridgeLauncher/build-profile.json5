@@ -1,0 +1,52 @@
+{
+  // Adjust compatibleSdkVersion / runtimeOS to match your installed DevEco SDK.
+  // The device is OpenHarmony 7.0.0.111 (HarmonyOS NEXT). If your SDK labels it
+  // differently (e.g. 5.0.x(12/14)), let DevEco migrate on first open.
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\alezz\\.ohos\\config\\default_AnbridgeLauncher_cGr68z32iDqWxUm4OWMhK5-hq9vbRWH0vsWDM9L7htw=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001BB95AC071DCA6BE9F9A3A6A65C554EDD2B786A5DBEF78A63B8C4D3F34B917FDBE4DAC7A8A5A7C64",
+          "profile": "C:\\Users\\alezz\\.ohos\\config\\default_AnbridgeLauncher_cGr68z32iDqWxUm4OWMhK5-hq9vbRWH0vsWDM9L7htw=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\alezz\\.ohos\\config\\default_AnbridgeLauncher_cGr68z32iDqWxUm4OWMhK5-hq9vbRWH0vsWDM9L7htw=.p12",
+          "storePassword": "0000001B10AAAE68D4727BFBD4BCE5D01856712F2D7E156B325DA543453BF47F887DE6987A6342E5073016"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "runtimeOS": "HarmonyOS"
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

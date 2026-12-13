@@ -1,0 +1,7 @@
+{
+  "name": "DroiTong/iSulad: run Android container without the devices cgroup",
+  "default": true,
+  "description": "DroiTong (卓易通) and 出境易 run Android apps inside a Huawei iSulad container. The S24U stock kernel (locked bootloader, cannot change) is built without the cgroup-v1 devices controller (`# CONFIG_CGROUP_DEVICE is not set`) and runs cgroup v2 unified, so iSulad's devices-cgroup setup fails and the Android container never starts (verified on-device 2026-12-08: `mount -t cgroup -o devices` → EINVAL). This patch removes the failing `mount .../sys/fs/cgroup/devices devices` command from /system/etc/init/iSulad.cfg and strips the `linux.resources.devices` allow/deny list from the Android system-container OCI specs (systemcontainer_config.json, hm_systemcontainer_config.json), so container start no longer requires the absent controller. Device access is then governed by the specs' /dev bind mounts + SELinux. Clears the first hard blocker; full DroiTong function needs on-device verification.",
+  "hook": "hook.py",
+  "requires": []
+}

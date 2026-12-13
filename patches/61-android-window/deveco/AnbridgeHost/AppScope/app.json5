@@ -1,0 +1,16 @@
+{
+  "app": {
+    "bundleName": "com.hmos.anbridge.host",
+    "vendor": "hmos2sweet",
+    "versionCode": 1000000,
+    "versionName": "1.0.0",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name",
+    // System app: must be signed with a system/HOS cert so SceneBoard lets it
+    // host a window launched by DroiTong (also a system app). In DevEco set the
+    // signing profile to your system cert, or push the signed hap to
+    // /system/app/AnbridgeHost on the temprooted device.
+    "minAPIVersion": 12,
+    "targetAPIVersion": 14
+  }
+}

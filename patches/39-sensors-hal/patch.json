@@ -1,0 +1,20 @@
+{
+  "name": "Sensors for apps: accelerometer, gyroscope, compass, light, rotation",
+  "default": true,
+  "description": "Replaces Huawei's sensor VDI (Kirin sensorhub) with sweet's, which talks to the Snapdragon Sensor Core on the ADSP over QRTR/QMI the way Android's sensor HAL does. On the S24 Ultra One UI's vendor half keeps the ADSP and its sensor domain running in a session; the QRTR socket comes from hmos-host's broker (AF_QIPCRTR only exists in the phone's first network namespace). Accelerometer, gyroscope, magnetometer, ambient light (front, on the SSC), gravity, rotation and game rotation vectors. Two builds of the same source: sensor HDI 2.x (HarmonyOS 5) and 3.x (HarmonyOS 7, sensors addressed by SensorHandle); the one matching the OTA's libsensor_interface_service is installed.",
+  "vendor_files": [
+    {
+      "src": "files/lib64/libhdi_sensor_impl.z.so",
+      "dst": "lib64/libhdi_sensor_impl.z.so",
+      "mode": "0644",
+      "unless_vendor_has": "lib64/libsensor_interface_service_3.*.z.so"
+    },
+    {
+      "src": "files/lib64/libhdi_sensor_impl_v3.z.so",
+      "dst": "lib64/libhdi_sensor_impl.z.so",
+      "mode": "0644",
+      "if_vendor_has": "lib64/libsensor_interface_service_3.*.z.so"
+    }
+  ],
+  "requires": []
+}

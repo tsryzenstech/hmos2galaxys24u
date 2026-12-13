@@ -1,0 +1,80 @@
+{
+  "name": "GPU: Mesa freedreno (Adreno 750) for OpenGL ES",
+  "default": true,
+  "requires": [
+    "10-display"
+  ],
+  "description": "Mesa 26 (freedreno on KGSL; its tables include FD750 = Adreno 750) as the system EGL/GLES driver instead of Huawei's Maleoon driver; Vulkan ICD removed so render_service stays on GLES. The GPU firmware is already loaded by One UI's kernel. Same Mesa build as hmos2sweet. HarmonyOS 7 loads the GL driver from lib64/passthrough: the builder replaces the copies there too, and libgallium plus the OTA's own libdrm go next to them.",
+  "vendor_files": [
+    {
+      "src": "files/lib64/chipsetsdk/libEGL_impl.so",
+      "dst": "lib64/chipsetsdk/libEGL_impl.so",
+      "mode": "0644",
+      "replace_symlink": true
+    },
+    {
+      "src": "files/lib64/chipsetsdk/libGLESv1_impl.so",
+      "dst": "lib64/chipsetsdk/libGLESv1_impl.so",
+      "mode": "0644",
+      "replace_symlink": true
+    },
+    {
+      "src": "files/lib64/chipsetsdk/libGLESv2_impl.so",
+      "dst": "lib64/chipsetsdk/libGLESv2_impl.so",
+      "mode": "0644",
+      "replace_symlink": true
+    },
+    {
+      "src": "files/lib64/chipsetsdk/libGLESv3_impl.so",
+      "dst": "lib64/chipsetsdk/libGLESv3_impl.so",
+      "mode": "0644",
+      "replace_symlink": true
+    },
+    {
+      "src": "files/lib64/chipsetsdk/libgallium-26.1.0-devel.so",
+      "dst": "lib64/chipsetsdk/libgallium-26.1.0-devel.so",
+      "mode": "0644"
+    },
+    {
+      "src": "files/lib64/chipsetsdk/libgallium-26.1.0-devel.so",
+      "dst": "lib64/passthrough/libgallium-26.1.0-devel.so",
+      "mode": "0644",
+      "if_vendor_has": "lib64/passthrough/libEGL_impl.so"
+    }
+  ],
+  "vendor_remove": [
+    "etc/vulkan/icd.d/vulkan_driver_v200.json"
+  ],
+  "ueventd": [
+    "# hmos2galaxys24u: Adreno 750 (kgsl) for Mesa freedreno",
+    "/dev/kgsl-3d0 0666 0 1003"
+  ],
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs-data",
+        "cmds": [
+          "setparam persist.sys.graphic.GpuApitype 0",
+          "setparam persist.sys.graphic.HpsBlurEnable 0",
+          "setparam persist.sys.graphic.hpsEffectEnabled 0",
+          "setparam rosen.snapshotDma.enabled 0"
+        ]
+      },
+      {
+        "name": "param:persist.sys.graphic.GpuApitype=1",
+        "condition": "persist.sys.graphic.GpuApitype=1",
+        "cmds": [
+          "setparam persist.sys.graphic.GpuApitype 0"
+        ]
+      },
+      {
+        "name": "param:persist.sys.graphic.GpuApitype=2",
+        "condition": "persist.sys.graphic.GpuApitype=2",
+        "cmds": [
+          "setparam persist.sys.graphic.GpuApitype 0"
+        ]
+      }
+    ]
+  },
+  "hook": "hook.py"
+}

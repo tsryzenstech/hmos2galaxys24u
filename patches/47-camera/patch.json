@@ -1,0 +1,19 @@
+{
+  "name": "Cameras: back and front, photo and video (camera bridge)",
+  "default": true,
+  "description": "The S24 Ultra's cameras are driven by Samsung's camera provider HAL on One UI's side: hmos-camera (runtime) is a client of it, as One UI's cameraserver is, and hands pictures to HarmonyOS through /dev/hmos/camera.sock (NV12 for preview and video, the HAL's own JPEG for photos, in shared memory). This patch installs the guest end, a camera VDI in place of the USB camera one that HarmonyOS 7's camera_host loads, and starts camera_host once the guest has booted (it is an on-demand host that only a USB/V4L2 plug event would start; the patch's hook also makes it install the camera device when it starts). HarmonyOS sees the main back camera and the front camera, with zoom, focus, exposure, flash, frame rate and JPEG rotation/quality mapped to the HAL's controls. The Camera app's photos are YUV at its own sizes (the VDI scales the HAL's YUV to them); the hook also patches camera_service so a photo's media library asset does not wait for a quick thumbnail that camera_host cannot stream.",
+  "vendor_files": [
+    {
+      "src": "files/lib64/libcamera_external_usb_camera.so",
+      "dst": "lib64/libcamera_external_usb_camera.so",
+      "mode": "0644"
+    },
+    {
+      "src": "files/etc/init/hmos_camera_host.cfg",
+      "dst": "etc/init/hmos_camera_host.cfg",
+      "mode": "0644"
+    }
+  ],
+  "hook": "hook.py",
+  "requires": []
+}

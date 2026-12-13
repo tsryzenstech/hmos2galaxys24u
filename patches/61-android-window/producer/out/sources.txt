@@ -1,0 +1,6 @@
+/mnt/c/Users/alezz/Documents/GitHub/hmos2sweet/.claude/worktrees/harmonyos-galaxy-s24-ultra-b44d95/patches/61-android-window/producer/java/com/anbridge/producer/Bridges.java
+/mnt/c/Users/alezz/Documents/GitHub/hmos2sweet/.claude/worktrees/harmonyos-galaxy-s24-ultra-b44d95/patches/61-android-window/producer/java/com/anbridge/producer/Display.java
+/mnt/c/Users/alezz/Documents/GitHub/hmos2sweet/.claude/worktrees/harmonyos-galaxy-s24-ultra-b44d95/patches/61-android-window/producer/java/com/anbridge/producer/FakeContext.java
+/mnt/c/Users/alezz/Documents/GitHub/hmos2sweet/.claude/worktrees/harmonyos-galaxy-s24-ultra-b44d95/patches/61-android-window/producer/java/com/anbridge/producer/Main.java
+/mnt/c/Users/alezz/Documents/GitHub/hmos2sweet/.claude/worktrees/harmonyos-galaxy-s24-ultra-b44d95/patches/61-android-window/producer/java/com/anbridge/producer/Native.java
+/mnt/c/Users/alezz/Documents/GitHub/hmos2sweet/.claude/worktrees/harmonyos-galaxy-s24-ultra-b44d95/patches/61-android-window/producer/java/com/anbridge/producer/Probe.java

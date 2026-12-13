@@ -1,0 +1,71 @@
+{
+  "name": "PIN / password lock screen without TEE",
+  "default": true,
+  "description": "Huawei's user_auth and pin_auth HDI services keep credentials in their TEE (iTrustee), which neither sweet nor the S24 Ultra has (its TEE is Qualcomm's): a PIN could be set but the lock screen stayed swipe-only. They are replaced by OpenHarmony's own REE implementation (OpenHarmony-5.1.0-Release user_auth 3.0 / pin_auth 2.1 for HarmonyOS 5, OpenHarmony-6.1-Release user_auth 4.1 / pin_auth 3.0 for HarmonyOS 7, Apache-2.0), which keeps the PIN data salted and hashed in /data/{service,chipset}/el1/public/{pinauth,userauth}.",
+  "vendor_files": [
+    {
+      "src": "files/lib64/libuser_auth_interface_service_3.0.z.so",
+      "dst": "lib64/libuser_auth_interface_service_3.0.z.so",
+      "mode": "0644",
+      "unless_vendor_has": "lib64/libuser_auth_stub_4.*.z.so"
+    },
+    {
+      "src": "files/lib64/libuser_auth_driver.z.so",
+      "dst": "lib64/libuser_auth_driver.z.so",
+      "mode": "0644",
+      "unless_vendor_has": "lib64/libuser_auth_stub_4.*.z.so"
+    },
+    {
+      "src": "files/lib64/libpin_auth_interface_service_2.1.z.so",
+      "dst": "lib64/libpin_auth_interface_service_2.1.z.so",
+      "mode": "0644",
+      "unless_vendor_has": "lib64/libuser_auth_stub_4.*.z.so"
+    },
+    {
+      "src": "files/lib64/libpin_auth_driver.z.so",
+      "dst": "lib64/libpin_auth_driver.z.so",
+      "mode": "0644",
+      "unless_vendor_has": "lib64/libuser_auth_stub_4.*.z.so"
+    },
+    {
+      "src": "files/v7/lib64/libuser_auth_interface_service_4.1.z.so",
+      "dst": "lib64/libuser_auth_interface_service_4.1.z.so",
+      "mode": "0644",
+      "if_vendor_has": "lib64/libuser_auth_stub_4.*.z.so"
+    },
+    {
+      "src": "files/v7/lib64/libuser_auth_driver.z.so",
+      "dst": "lib64/libuser_auth_driver.z.so",
+      "mode": "0644",
+      "if_vendor_has": "lib64/libuser_auth_stub_4.*.z.so"
+    },
+    {
+      "src": "files/v7/lib64/libpin_auth_interface_service_3.0.z.so",
+      "dst": "lib64/libpin_auth_interface_service_3.0.z.so",
+      "mode": "0644",
+      "if_vendor_has": "lib64/libuser_auth_stub_4.*.z.so"
+    },
+    {
+      "src": "files/v7/lib64/libpin_auth_driver.z.so",
+      "dst": "lib64/libpin_auth_driver.z.so",
+      "mode": "0644",
+      "if_vendor_has": "lib64/libuser_auth_stub_4.*.z.so"
+    }
+  ],
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs-data",
+        "cmds": [
+          "mkdir /data/service/el1/public 0711 root root",
+          "mkdir /data/service/el1/public/pinauth 0700 pin_auth_host pin_auth_host",
+          "mkdir /data/service/el1/public/userauth 0700 user_auth_host user_auth_host"
+        ]
+      }
+    ]
+  },
+  "requires": [
+    "20-userauth-no-tee",
+    "21-huks-software"
+  ]
+}

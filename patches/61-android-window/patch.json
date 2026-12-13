@@ -1,0 +1,89 @@
+{
+  "name": "Experimental HWID Patched - Huawei Services Patches (DroiTong, Huawei Apps outside of China)",
+  "default": false,
+  "experimental": true,
+  "requires": [
+    "11-gpu-mesa"
+  ],
+  "description": "OFF by default - opt in only if you want it. Lets DroiTong (卓易通) and the Huawei app route show One UI's Android apps as HarmonyOS windows via the anbridge backend. No proprietary blob is shipped: the installd code-sign patch (libinstalls.z.so) is derived in place from YOUR OTA's own stock library (BACKEND.md), and the per-app HAPs (AnbridgeHost.hap, the fallback AnbridgeLauncher.hap = bundle com.zhuoyi.appstore.lite) are built and signed by you from deveco/ with your own Huawei developer account and dropped in files/ (optional - the build warns and skips them if absent). Replaces libhmos_fusion_manager_napi.z.so with the Anbridge NAPI bridge, runs hmos-anbridge-relay across netns=own, and ships the One UI VirtualDisplay agent (classes.dex + libanbridge_producer.so) + co-run scripts.",
+  "vendor_files": [
+    {
+      "src": "files/bin/hmos-anbridge-relay",
+      "dst": "bin/hmos-anbridge-relay",
+      "mode": "0755"
+    },
+    {
+      "src": "files/lib64/libhmos_fusion_manager_napi.z.so",
+      "dst": "lib64/libhmos_fusion_manager_napi.z.so",
+      "mode": "0644"
+    },
+    {
+      "src": "files/AnbridgeHost.hap",
+      "dst": "etc/anbridge/AnbridgeHost.hap",
+      "mode": "0644",
+      "optional": true
+    },
+    {
+      "src": "producer/out/classes.dex",
+      "dst": "etc/anbridge/classes.dex",
+      "mode": "0644"
+    },
+    {
+      "src": "producer/out/libanbridge_producer.so",
+      "dst": "etc/anbridge/libanbridge_producer.so",
+      "mode": "0755"
+    },
+    {
+      "src": "scripts/anbridge_up.sh",
+      "dst": "etc/anbridge/anbridge_up.sh",
+      "mode": "0755"
+    },
+    {
+      "src": "scripts/anbridge_supervisor.sh",
+      "dst": "etc/anbridge/anbridge_supervisor.sh",
+      "mode": "0755"
+    },
+    {
+      "src": "scripts/anbridge_down.sh",
+      "dst": "etc/anbridge/anbridge_down.sh",
+      "mode": "0755"
+    },
+    {
+      "src": "scripts/anbridge_launch.sh",
+      "dst": "etc/anbridge/anbridge_launch.sh",
+      "mode": "0755"
+    }
+  ],
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs-data",
+        "cmds": [
+          "setparam persist.hmos_fusion_mgr.ctl.support_hmos true",
+          "setparam hmos_fusion_mgr.ctl.fsm_state 0",
+          "setparam persist.hmos_fusion_mgr.image_damaged false",
+          "setparam persist.hmos_fusion_mgr.ctl.privacyprotocol.status 1",
+          "setparam hmos_fusion_mgr.ctl.support_privacy_mode true",
+          "start hmos_anbridge_relay"
+        ]
+      }
+    ],
+    "services": [
+      {
+        "name": "hmos_anbridge_relay",
+        "path": [
+          "/vendor/bin/hmos-anbridge-relay"
+        ],
+        "uid": "root",
+        "gid": [
+          "root",
+          "system"
+        ],
+        "start-mode": "boot",
+        "secon": "u:r:init:s0",
+        "sandbox": 0
+      }
+    ]
+  },
+  "hook": "hook.py"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Telephony (RIL over the Qualcomm modem, mobile data through One UI) - EXPERIMENTAL",
+  "default": true,
+  "hook": "hook.py",
+  "requires": [],
+  "description": "sweet's RIL library: talks QMI to the Qualcomm modem over QRTR (SIM, IMEI, registration, signal, operator, calls, DTMF, SMS). On the S24 Ultra the modem stays One UI's in a OneOS session and Samsung's RIL keeps its own QMI clients: HarmonyOS opens clients of its own next to them (QRTR sockets from hmos-host's broker) and leaves the modem's own settings alone (operating mode, voice domain, IMS, SMS routes: persist.sweet.modem_owned=1 brings sweet's behaviour back). Airplane mode and power off in HarmonyOS only switch its own view of the radio. Mobile data: the IPA rmnet interfaces stay in One UI's network namespace, so the RIL starts its PDN on a free rmnet_data mux that hmos-host publishes, and hmos-host configures that interface and routes the guest's veth through it with NAT (cell_bridge). It also answers the SIM file cache of Huawei's telephony ext (libhril_ext: EF_AD, EF_ICCID, GID, SPN), without which the operator numeric stays empty, and reports the SIM ready only after bootevent.boot.completed, so the operator key and the carrier's APNs load once DataShare is up. Incoming SMS and calls may be taken by Samsung's RIL first. EXPERIMENTAL, off by default.",
+  "vendor_files": [
+    {
+      "src": "files/lib64/libril_msgtransfer.z.so",
+      "dst": "lib64/libril_msgtransfer.z.so",
+      "mode": "0644"
+    }
+  ],
+  "markers": [
+    "etc/hmos/feature_ril"
+  ]
+}

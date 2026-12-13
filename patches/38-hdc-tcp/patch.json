@@ -1,0 +1,20 @@
+{
+  "name": "hdc over TCP (through adb forward)",
+  "default": true,
+  "description": "The USB port stays One UI's in a session (adb keeps working: it is the way to debug and to pull logs), so HarmonyOS' debug bridge listens on TCP 8710 in the guest's network namespace and hmos-host relays 127.0.0.1:8710 of the phone to it: adb forward tcp:8710 tcp:8710, then hdc tconn 127.0.0.1:8710. Replaces sweet's USB gadget patch.",
+  "host_conf": {
+    "hdc_tcp": "8710"
+  },
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs-data",
+        "cmds": [
+          "setparam persist.hdc.mode tcp",
+          "setparam persist.hdc.port 8710"
+        ]
+      }
+    ]
+  },
+  "requires": []
+}

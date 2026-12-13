@@ -1,0 +1,10 @@
+{
+  "name": "Screen geometry: 1440x3120, 600 dpi, centred punch hole",
+  "default": true,
+  "description": "Rewrites the window manager display config (dpi, cutout area and path) for the S24 Ultra's 1440x3120 panel with its centred punch-hole camera, so the status bar puts the clock on the left and the icons on the right. Generated from the OTA's own file and bound over it by hmos-host before init starts. The cutout is estimated, not measured.",
+  "hook": "hook.py",
+  "requires": [],
+  "host_conf": {
+    "host_binds": "@/vendor/etc/hmos/display_manager_config.xml:/sys_prod/etc/window/resources/display_manager_config.xml"
+  }
+}

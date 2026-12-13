@@ -1,0 +1,12 @@
+{
+  "string": [
+    { "name": "perm_camera",   "value": "so an Android app can use the camera" },
+    { "name": "perm_mic",      "value": "so an Android app can record audio" },
+    { "name": "perm_loc",      "value": "so an Android app can use your location" },
+    { "name": "perm_contacts", "value": "so an Android app can use your contacts" },
+    { "name": "perm_cal",      "value": "so an Android app can use your calendar" },
+    { "name": "perm_media",    "value": "so an Android app can use your photos and media" },
+    { "name": "perm_bt",       "value": "so an Android app can use Bluetooth" },
+    { "name": "perm_motion",   "value": "so an Android app can detect activity" }
+  ]
+}

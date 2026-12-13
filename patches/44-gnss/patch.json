@@ -1,0 +1,19 @@
+{
+  "name": "GPS (GNSS through the Qualcomm modem) - EXPERIMENTAL",
+  "default": true,
+  "hook": "hook.py",
+  "requires": [],
+  "description": "sweet's vendor GNSS adapter for the HarmonyOS GNSS HDI: fixes from the modem's GNSS engine through QMI LOC (positions, satellites of GPS, GLONASS, BeiDou, Galileo, QZSS, NMEA). On the S24 Ultra the LOC service is shared with One UI's location HAL, which stays idle in a session; the QRTR socket comes from hmos-host's broker. Standalone GPS, no A-GPS/SUPL. EXPERIMENTAL.",
+  "vendor_files": [
+    {
+      "src": "files/lib64/vendorGnssAdapter.so",
+      "dst": "lib64/vendorGnssAdapter.so",
+      "mode": "0644"
+    },
+    {
+      "src": "files/lib64/vendorGnssAdapter.so",
+      "dst": "lib64/hw/vendorGnssAdapter.so",
+      "mode": "0644"
+    }
+  ]
+}

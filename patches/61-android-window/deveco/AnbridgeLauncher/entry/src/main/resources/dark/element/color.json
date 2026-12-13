@@ -1,0 +1,8 @@
+{
+  "color": [
+    { "name": "start_bg", "value": "#000000" },
+    { "name": "page_bg", "value": "#000000" },
+    { "name": "text_primary", "value": "#E5FFFFFF" },
+    { "name": "text_secondary", "value": "#99FFFFFF" }
+  ]
+}

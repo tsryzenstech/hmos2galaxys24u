@@ -1,0 +1,24 @@
+{
+  "name": "System-wide China (CN) region bypass",
+  "default": true,
+  "hook": "hook.py",
+  "requires": [],
+  "description": "Forces CN region/country identity in CCCS/GRS, Huawei ID SDK/service (while preserving account siteId for login), and customization parameters, and clears stale non-CN region caches once on boot.",
+  "vendor_files": [
+    {
+      "src": "files/bin/hmos-user-tweaks",
+      "dst": "bin/hmos-user-tweaks",
+      "mode": "0755"
+    }
+  ],
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs-data",
+        "cmds": [
+          "syncexec /vendor/bin/hmos-user-tweaks --region"
+        ]
+      }
+    ]
+  }
+}

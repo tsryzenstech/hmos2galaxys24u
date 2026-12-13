@@ -1,0 +1,35 @@
+{
+  "name": "Bluetooth (WCN785x) - EXPERIMENTAL",
+  "default": true,
+  "description": "Vendor library for the HarmonyOS Bluetooth HCI service: powers the WCN785x ('hamilton') through btpower, loads its ROM patch and NVM (hmtbtfw/hmtnv) from the phone's firmware (bound read-only into the guest's /vendor by hmos-host) and hands the UART (3 Mbaud H4) to the stack. One UI's Bluetooth HAL is idle in a session (its only client, the Bluetooth app, is gone). The UART is set in /vendor/etc/hmos/bt.conf.",
+  "vendor_files": [
+    {
+      "src": "files/lib64/libbt_vendor.z.so",
+      "dst": "lib64/libbt_vendor.z.so",
+      "mode": "0644"
+    }
+  ],
+  "vendor_dirs": [
+    {
+      "dst": "bt_firmware",
+      "mode": "0755"
+    },
+    {
+      "dst": "firmware_phone",
+      "mode": "0755"
+    }
+  ],
+  "vendor_text": {
+    "etc/hmos/bt.conf": "# hmos2galaxys24u: Bluetooth controller of the Galaxy S24 Ultra\nuart=/dev/ttyHS0\nfw_bt=hmtbtfw\nfw_nv=hmtnv\n"
+  },
+  "host_conf": {
+    "host_binds": "/vendor/bt_firmware:/vendor/bt_firmware /vendor/firmware:/vendor/firmware_phone"
+  },
+  "ueventd": [
+    "# hmos2galaxys24u: Bluetooth UART and power control",
+    "/dev/ttyHS* 0666 0 1002",
+    "/dev/btpower 0666 0 1002"
+  ],
+  "hook": "hook.py",
+  "requires": []
+}

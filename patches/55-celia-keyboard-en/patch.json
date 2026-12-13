@@ -1,0 +1,32 @@
+{
+  "name": "Celia Keyboard English (US) default",
+  "default": true,
+  "requires": [
+    "53-region-bypass-cn"
+  ],
+  "description": "Configures Celia Keyboard (com.huawei.hmos.inputmethod) to default to English (US) (en_US / InputEnUsService) via its Preferences store once app data exists.",
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs-data",
+        "cmds": [
+          "syncexec /vendor/bin/hmos-user-tweaks --celia-en"
+        ]
+      },
+      {
+        "name": "param:bootevent.bms.main.bundles.ready=true",
+        "condition": "bootevent.bms.main.bundles.ready=true",
+        "cmds": [
+          "syncexec /vendor/bin/hmos-user-tweaks --celia-en"
+        ]
+      },
+      {
+        "name": "param:bootevent.boot.completed=true",
+        "condition": "bootevent.boot.completed=true",
+        "cmds": [
+          "syncexec /vendor/bin/hmos-user-tweaks --celia-en"
+        ]
+      }
+    ]
+  }
+}

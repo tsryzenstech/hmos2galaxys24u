@@ -1,0 +1,19 @@
+{
+  "name": "Remove SkyTone and FeedbackAssistant (BETA)",
+  "default": true,
+  "hook": "hook.py",
+  "requires": [
+    "53-region-bypass-cn"
+  ],
+  "description": "Removes SkyTone, HiSkyTone, FeedbackAssistant (BETA), skytone_service init/profile configs, betaclub archives from /system and /sys_prod, and cleans stale app data directories on boot.",
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs-data",
+        "cmds": [
+          "syncexec /vendor/bin/hmos-user-tweaks --rm-bloat"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "foundation: no DelayNotify use-after-free (libnative_rdb)",
+  "default": true,
+  "description": "OpenHarmony's RDB schedules DelayNotify::ExecuteTask with a raw pointer; when a store is closed while the task is picked up, the task runs on freed memory and foundation aborts. On this port it happened ~28 s into every first boot (app domain verify opens and closes its store for each of the ~160 apps BMS installs), and BMS then marked SceneBoard and the other apps it was installing as uninstalled. One instruction of DelayNotify::StartTimer is changed so that the delayed task is never scheduled; the immediate notification and the flush on close stay. The patched copy is in /vendor/etc/hmos and bind-mounted over /system at post-fs.",
+  "hook": "hook.py",
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs",
+        "cmds": [
+          "mount none /vendor/etc/hmos/libnative_rdb.z.so /system/lib64/platformsdk/libnative_rdb.z.so bind"
+        ]
+      }
+    ]
+  },
+  "requires": []
+}

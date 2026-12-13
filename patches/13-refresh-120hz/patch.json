@@ -1,0 +1,19 @@
+{
+  "name": "Fixed 120 Hz, LTPO off",
+  "default": true,
+  "requires": [
+    "10-display"
+  ],
+  "description": "The guest's frame goes through a surfaceflinger layer that votes for the panel's 120 Hz; HarmonyOS' own LTPO and adaptive-sync logic has nothing to drive. Rewrites the frame-rate manager policy (HGM) from the OTA so every strategy asks for 120 Hz; the composer exposes a virtual 60 Hz mode for the rest (as on sweet).",
+  "hook": "hook.py",
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs",
+        "cmds": [
+          "mount none /vendor/etc/hmos/hgm_policy_config.xml /sys_prod/etc/graphic/hgm_policy_config.xml bind"
+        ]
+      }
+    ]
+  }
+}

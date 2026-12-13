@@ -1,0 +1,19 @@
+{
+  "name": "Vibration (CS40L26 through /sys/class/leds/vibrator)",
+  "default": true,
+  "description": "On sweet HarmonyOS' vibrator HAL drove the aw8624 through /sys/class/leds/vibrator (duration, activate). hmos_compat gives the S24 Ultra the same interface and plays it as an FF_PERIODIC sine (166 Hz) on Samsung's force-feedback device of the Cirrus CS40L26 (sec_vibrator_inputff). The nodes are writable for the guest.",
+  "host_conf": {
+    "kmod_params": "vibrator=1"
+  },
+  "init": {
+    "jobs": [
+      {
+        "name": "post-init",
+        "cmds": [
+          "chmod 0666 /dev/haptics"
+        ]
+      }
+    ]
+  },
+  "requires": []
+}

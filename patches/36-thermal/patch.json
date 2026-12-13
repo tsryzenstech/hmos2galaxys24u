@@ -1,0 +1,28 @@
+{
+  "name": "Thermal: real S24 Ultra sensors, sane policy",
+  "default": true,
+  "description": "Huawei's thermal setup reads simulated Kirin nodes and ships a test policy that would shut down at 34 C on real sensors. The thermal HDI reads SM8650's thermal zones (CPU subsystem, GPU, DDR, XO, battery) and the thermal service gets sweet's policy: level reporting, dimming and background trimming. CPU/GPU throttling and the junction trips stay with One UI's kernel, which keeps them in a session. Zone names from the phone's notes; not all checked.",
+  "vendor_files": [
+    {
+      "src": "files/etc/thermal_config/thermal_hdi_config.xml",
+      "dst": "etc/thermal_config/thermal_hdi_config.xml",
+      "mode": "0644"
+    },
+    {
+      "src": "files/etc/hmos/thermal_service_config.xml",
+      "dst": "etc/hmos/thermal_service_config.xml",
+      "mode": "0644"
+    }
+  ],
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs",
+        "cmds": [
+          "mount none /vendor/etc/hmos/thermal_service_config.xml /system/etc/thermal_config/thermal_service_config.xml bind"
+        ]
+      }
+    ]
+  },
+  "requires": []
+}

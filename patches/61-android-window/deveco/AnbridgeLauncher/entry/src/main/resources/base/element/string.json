@@ -1,0 +1,12 @@
+{
+  "string": [
+    { "name": "launcher_label", "value": "Android Apps" },
+    { "name": "title", "value": "Android apps" },
+    { "name": "loading", "value": "Loading apps…" },
+    { "name": "empty", "value": "No Android apps to show. Apps from the Play Store and the ones you installed appear here." },
+    { "name": "unavailable", "value": "The Android side is not reachable." },
+    { "name": "opening", "value": "Opening %s…" },
+    { "name": "open_failed", "value": "Could not open %s." },
+    { "name": "retry", "value": "Retry" }
+  ]
+}

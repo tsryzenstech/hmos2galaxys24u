@@ -1,0 +1,21 @@
+{
+  "app": {
+    // DroiTong's main icon, once the Android side is ready, always starts the
+    // Android market as an explicit Want: bundle "com.zhuoyi.appstore.lite",
+    // ability "com.zhuoyi.appstore.lite.main.MainActivity" (MainController
+    // MARKET_BUNDLENAME / MARKET_ABILITYNAME). On a real device that is an anco
+    // bundle; here no such bundle exists (startAbility -> 16000001, "Target
+    // environment loading error"). This app takes that name and shows One UI's
+    // Android apps instead; each tile opens in AnbridgeHost's window.
+    "bundleName": "com.zhuoyi.appstore.lite",
+    "vendor": "hmos2sweet",
+    "versionCode": 1000000,
+    "versionName": "1.0.0",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name",
+    // Preinstalled in /system/app/AnbridgeLauncher like AnbridgeHost; sign it with
+    // the same profile as AnbridgeHost.
+    "minAPIVersion": 12,
+    "targetAPIVersion": 14
+  }
+}

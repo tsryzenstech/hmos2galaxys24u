@@ -1,0 +1,7 @@
+{
+  "modelVersion": "5.0.0",
+  "name": "anbridgelauncher",
+  "version": "1.0.0",
+  "description": "Launcher of One UI's Android apps, under the bundle name DroiTong starts as its market (anbridge)",
+  "dependencies": {}
+}

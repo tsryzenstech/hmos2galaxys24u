@@ -1,0 +1,18 @@
+{
+  "name": "NFC (hmos-nfc AIDL bridge)",
+  "default": true,
+  "description": "Replaces Huawei's Kirin NFC HDI driver and service with a bridge talking to One UI's android.hardware.nfc.INfc/default HAL through hmos-nfc on /dev/hmos/nfc.sock.",
+  "vendor_files": [
+    {
+      "src": "files/lib64/libnfc_interface_service_1.1.z.so",
+      "dst": "lib64/libnfc_interface_service_1.1.z.so",
+      "mode": "0644"
+    },
+    {
+      "src": "files/lib64/libnfc_hdi_driver.z.so",
+      "dst": "lib64/libnfc_hdi_driver.z.so",
+      "mode": "0644"
+    }
+  ],
+  "requires": []
+}

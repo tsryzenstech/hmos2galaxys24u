@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- hmos2galaxys24u: thermal HDI for the Galaxy S24 Ultra (SM8650), from hmos2sweet's.
+     Real thermal zones instead of the simulated Kirin nodes. "replace" is the
+     name the thermal service sees (see thermal_service_config.xml).
+       soc      cpuss-0     CPU subsystem
+       cpu      cpuss-1     second CPU subsystem sensor (no per-core name is relied on)
+       gpu      gpuss-0     Adreno 750
+       battery  battery     fuel gauge
+       shell    xo-therm    crystal oscillator: the S24 Ultra has no skin zone; the case
+                            sensor (lrp) is a power_supply property, not a zone
+       ambient  xo-therm
+       ap       ddr         LPDDR5X
+     Zone types from the phone (cpu-*, cpuss-*, gpuss-0..7, ddr, xo-therm); a type the
+     kernel does not have is skipped by the HDI. -->
+<thermal version="0.01" product="e3q">
+    <base>
+        <item tag="sim_tz" value="0"/>
+    </base>
+
+    <polling name="thermal">
+        <group name="actual" interval="5000">
+            <thermal_zone type="cpuss-0" replace="soc"/>
+            <thermal_zone type="cpuss-1" replace="cpu"/>
+            <thermal_zone type="gpuss-0" replace="gpu"/>
+            <thermal_zone type="battery" replace="battery"/>
+            <thermal_zone type="xo-therm" replace="shell"/>
+            <thermal_zone type="xo-therm" replace="ambient"/>
+            <thermal_zone type="ddr" replace="ap"/>
+        </group>
+    </polling>
+
+    <tracing outpath="/data/log/thermal/thermal-log">
+        <node>
+            <title name="soc"/>
+            <value path="sys/class/thermal/thermal_zone0/temp"/>
+        </node>
+    </tracing>
+</thermal>

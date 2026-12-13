@@ -1,0 +1,9 @@
+{
+  // Let DevEco fill in / upgrade these on first open to match your install.
+  "modelVersion": "5.0.0",
+  "dependencies": {},
+  "execution": {},
+  "logging": {},
+  "debugging": {},
+  "nodeOptions": {}
+}

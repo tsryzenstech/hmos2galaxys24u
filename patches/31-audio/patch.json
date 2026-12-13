@@ -1,0 +1,14 @@
+{
+  "name": "Audio: speakers, earpiece, headphones, microphone (AAudio bridge)",
+  "default": true,
+  "description": "The S24 Ultra's sound card is One UI's (AudioReach graphs set up by its audio HAL), and One UI's audioserver keeps running in a OneOS session. The HarmonyOS audio VDI (sweet's, built with the bridge back end) streams PCM to hmos-audio, which plays and records with AAudio on One UI's side: routing, speaker protection and volume curves are Samsung's. The audio policy is trimmed to PCM playback/capture (no MMAP/offload/hotword pipes).",
+  "vendor_files": [
+    {
+      "src": "files/lib64/libaudio_primary_impl.z.so",
+      "dst": "lib64/libaudio_primary_impl.z.so",
+      "mode": "0644"
+    }
+  ],
+  "hook": "hook.py",
+  "requires": []
+}

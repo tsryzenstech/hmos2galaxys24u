@@ -1,0 +1,6 @@
+{
+  "name": "libanbridge.so",
+  "types": "./index.d.ts",
+  "version": "1.0.0",
+  "description": "Android-window native renderer bridge"
+}

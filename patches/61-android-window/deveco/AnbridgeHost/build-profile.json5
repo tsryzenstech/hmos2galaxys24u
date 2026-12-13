@@ -1,0 +1,32 @@
+{
+  // Adjust compatibleSdkVersion / runtimeOS to match your installed DevEco SDK.
+  // The device is OpenHarmony 7.0.0.111 (HarmonyOS NEXT). If your SDK labels it
+  // differently (e.g. 5.0.x(12/14)), let DevEco migrate on first open.
+  "app": {
+    "signingConfigs": [],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "runtimeOS": "HarmonyOS"
+      }
+    ],
+    "buildModeSet": [
+      { "name": "debug" },
+      { "name": "release" }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [ "default" ]
+        }
+      ]
+    }
+  ]
+}

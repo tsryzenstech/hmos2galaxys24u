@@ -1,0 +1,48 @@
+{
+  "name": "Core: fstab, init, ready signal",
+  "required": true,
+  "default": true,
+  "description": "Second-stage fstab for e3q (everything is mounted by hmos-host before HarmonyOS' init starts), the vendor init file of the patches, and the boot-completed marker hmos-host reads when no composer frame came (session/ready for the OneOS fork). Always installed.",
+  "vendor_files": [
+    {
+      "src": "files/etc/fstab.e3q",
+      "dst": "etc/fstab.e3q",
+      "mode": "0644",
+      "uid": 0,
+      "gid": 0
+    },
+    {
+      "src": "files/bin/hmos-sync-tokens",
+      "dst": "bin/hmos-sync-tokens",
+      "mode": "0755"
+    }
+  ],
+  "vendor_dirs": [
+    {
+      "dst": "etc/hmos",
+      "mode": "0755",
+      "label_from": "etc"
+    }
+  ],
+  "init": {
+    "jobs": [
+      {
+        "name": "post-fs-data",
+        "cmds": [
+          "mkdir /data/vendor 0771 root root",
+          "mkdir /data/vendor/tmp 0770 root root",
+          "mkdir /data/vendor/hmos 0700 root root"
+        ]
+      },
+      {
+        "name": "param:bootevent.boot.completed=true",
+        "condition": "bootevent.boot.completed=true",
+        "cmds": [
+          "write /data/vendor/hmos/boot_completed 1"
+        ]
+      }
+    ]
+  },
+  "hook": "hook.py",
+  "requires": []
+}

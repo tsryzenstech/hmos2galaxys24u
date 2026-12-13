@@ -1,0 +1,7 @@
+{
+  "name": "Default language: English (keyboard + UI)",
+  "default": true,
+  "description": "The China ROM defaults the system language to zh-Hans, so the Celia keyboard comes up in Chinese Pinyin. The keyboard HAP is signed and cannot be edited, and HarmonyOS has no image-level 'default keyboard language' separate from the system language, so this sets the global language default (const.global.language / const.global.locale in i18n.para, host-bound before init) to en-Latn-US. Celia then defaults to the English/Latin layout. The UI is also English by default (changeable in Settings while keeping the English keyboard). The region (const.global.region=CN) is left unchanged for telephony/carrier. A language stored by an earlier first boot is kept; start from a new data image or change it in Settings.",
+  "hook": "hook.py",
+  "requires": []
+}

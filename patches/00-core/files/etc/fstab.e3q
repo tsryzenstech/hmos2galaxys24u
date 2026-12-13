@@ -1,0 +1,6 @@
+# fstab for HarmonyOS on the Galaxy S24 Ultra (e3q) in a OneOS session - second stage.
+# hmos-host has already mounted everything: system as /, vendor, sys_prod, chip_prod, cust, patch_hw,
+# version, preload (erofs on loop devices from the image set) and /data (the ext4 data image in the
+# stage's data folder). One UI's partitions are never mounted by the guest.
+# <src>                 <mnt_point>  <type>  <mnt_flags and options>       <fs_mgr_flags>
+/dev/block/userdata     /data        ext4    noatime,nosuid,nodev,discard  wait,nofail
